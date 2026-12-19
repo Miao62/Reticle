@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d10" />
+    <meta
+      name="description"
+      content="在影棚、暗室和紫外光下，转动十七件材料与光学标本，观察反射、衍射、吸收和发光。"
+    />
+    <title>Reticle · 分划 — An Optical Study of Matter</title>
+    <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b0d10;
+        color: #f0eee9;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 16px;
+        font: 14px system-ui;
+        letter-spacing: 0.18em;
+        background: radial-gradient(ellipse at 50% 42%, #252b32, #0b0d10);
+      }
+      #boot b {
+        font:
+          500 19px Georgia,
+          serif;
+        letter-spacing: 0.09em;
+      }
+      #boot small {
+        color: #c5b8a4;
+      }
+      #boot[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status"><b>Reticle</b><small>分划 · 正在准备光学展台</small></div>
+    <main id="museum">
+      <canvas
+        id="exhibit"
+        tabindex="0"
+        aria-label="三维标本。拖动旋转，按住 Shift 拖动扫光，滚轮缩放，双击进入微距，R 复位。"
+      ></canvas>
+      <div id="hud"></div>
+    </main>
+    <noscript>请启用 JavaScript 和 WebGL 2 查看展览。</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

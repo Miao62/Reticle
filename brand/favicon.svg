@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="tileBg" cx="50%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#1C2026"/>
+      <stop offset="100%" stop-color="#0B0D10"/>
+    </radialGradient>
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B8C2CE" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#4A525D" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#22262C" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="siBase" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#4A525C"/>
+      <stop offset="48%" stop-color="#242930"/>
+      <stop offset="100%" stop-color="#39404A"/>
+    </linearGradient>
+    <linearGradient id="blackFlag" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#060709" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#060709" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#060709" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#060709" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="diffraction" x1="20%" y1="20%" x2="80%" y2="80%">
+      <stop offset="0%" stop-color="#E6F4FF" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#DCEEFF" stop-opacity="0.75"/>
+      <stop offset="44%" stop-color="#45C4F9" stop-opacity="0.88"/>
+      <stop offset="56%" stop-color="#3D78E8" stop-opacity="0.72"/>
+      <stop offset="72%" stop-color="#E5B95C" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#E5B95C" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="waferClip">
+      <!-- Circular 300mm-style wafer with authentic bottom SEMI V-notch -->
+      <path d="M 32 11 A 21 21 0 1 1 30.15 52.92 L 32 50.35 L 33.85 52.92 A 21 21 0 0 1 32 11 Z"/>
+    </clipPath>
+    <pattern id="dieGrid" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M 4 0 L 0 0 0 4" fill="none" stroke="#9BA6B4" stroke-width="0.42" stroke-opacity="0.34"/>
+    </pattern>
+  </defs>
+
+  <!-- Anodized graphite squircle tile -->
+  <rect x="1.5" y="1.5" width="61" height="61" rx="13.5" fill="url(#tileBg)" stroke="url(#rimStroke)" stroke-width="1.2"/>
+
+  <!-- N / S / E / W hairline reticle tick marks -->
+  <g stroke="#8E98A6" stroke-width="1.15" stroke-linecap="round" opacity="0.72">
+    <line x1="32" y1="5.2" x2="32" y2="8.4"/>
+    <line x1="32" y1="55.6" x2="32" y2="58.8"/>
+    <line x1="5.2" y1="32" x2="8.4" y2="32"/>
+    <line x1="55.6" y1="32" x2="58.8" y2="32"/>
+  </g>
+
+  <!-- Monocrystalline Silicon Wafer -->
+  <g clip-path="url(#waferClip)">
+    <rect x="10" y="10" width="44" height="44" fill="url(#siBase)"/>
+    <!-- Subtle micro-die lithography grid -->
+    <rect x="10" y="10" width="44" height="44" fill="url(#dieGrid)"/>
+    <!-- 45-deg dark negative-fill reflection -->
+    <polygon points="10,54 54,10 54,54" fill="#0A0C0F" opacity="0.46"/>
+    <!-- Restrained physical diffraction sweep band -->
+    <polygon points="12,18 18,12 52,46 46,52" fill="url(#diffraction)" opacity="0.92"/>
+  </g>
+
+  <!-- Crisp beveled wafer rim with SEMI V-notch -->
+  <path d="M 32 11 A 21 21 0 1 1 30.15 52.92 L 32 50.35 L 33.85 52.92 A 21 21 0 0 1 32 11 Z"
+        fill="none" stroke="#C5D0DC" stroke-width="1.15" stroke-opacity="0.72"/>
+</svg>

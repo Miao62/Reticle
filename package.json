@@ -1,0 +1,40 @@
+{
+  "name": "reticle-optics",
+  "version": "1.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "preview": "vite preview --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/standalone.mjs",
+    "optics": "node scripts/optics-reference.mjs",
+    "luts": "node scripts/generate-optical-luts.mjs",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "test:software": "node scripts/software.mjs",
+    "desktop": "npm run build && node scripts/desktop.mjs",
+    "thumbnails": "npm run build && node scripts/thumbnails.mjs && npm run build",
+    "demo": "node scripts/demo.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "inspect:engine": "node scripts/check-engine.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "test:visibility": "node scripts/visibility.mjs",
+    "check": "npm run inspect:engine && npm run smoke && npm run optics && npm run test && npm run build && npm run test:browser && npm run test:visibility"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "@types/node": "24.10.0",
+    "@types/pngjs": "6.0.5",
+    "@playwright/test": "1.56.1",
+    "typescript": "5.9.3",
+    "vite": "7.2.2",
+    "vitest": "4.0.9",
+    "pngjs": "7.0.0"
+  }
+}
