@@ -1,3 +1,5 @@
+import { SteelBall, limit } from './impact.ts'
+
 // SI throughout. Cell-centred, reflecting walls. The five-point operator
 // uses the cell itself across each closed face (zero normal flux).
 export const W = 216,
@@ -13,6 +15,7 @@ export const slits = [
 export type Feed = 'manual' | 'pair' | 'rain'
 
 export class Pool {
+  readonly ball = new SteelBall('water')
   readonly h = new Float32Array(W * H)
   readonly v = new Float32Array(W * H)
   readonly wall = new Uint8Array(W * H)
@@ -48,6 +51,10 @@ export class Pool {
   }
   configure(baffle: boolean) {
     this.barrier = baffle
+    if (baffle && this.ball.visible && Math.abs(this.ball.x - this.barrierX) < this.ball.r + 0.008) {
+      if (this.ball.aiming) this.aim(this.ball.x, this.ball.z)
+      else this.ball.clear()
+    }
     const { wall, neighbors: n } = this
     wall.fill(0)
     if (baffle)
@@ -67,6 +74,7 @@ export class Pool {
     }
   }
   clear() {
+    this.ball.clear()
     this.h.fill(0)
     this.v.fill(0)
     this.time = this.phase = 0
@@ -79,7 +87,7 @@ export class Pool {
   }
   // A local dip and a raised annulus. Subtract the discrete mean even
   // at an edge or slit, so tapping doesn't slowly fill the tank.
-  drop(u: number, z: number, power = 1, r = 4.65) {
+  drop(u: number, z: number, power = 1, r = 4.65, amplitude?: number) {
     const x = u * W - 0.5,
       y = z * H - 0.5
     const x0 = Math.max(0, Math.floor(x - r * 3)),
@@ -91,7 +99,7 @@ export class Pool {
     if (baffleStops && Math.floor(u * W) === baffleColumn) return
     const left = baffleStops && x > baffleColumn ? Math.max(x0, baffleColumn + 1) : x0
     const right = baffleStops && x < baffleColumn ? Math.min(x1, baffleColumn - 1) : x1
-    const peak = power * this.strength * 0.000125
+    const peak = amplitude ?? power * this.strength * 0.000125
     let sum = 0,
       num = 0
     for (let j = y0; j <= y1; j++)
@@ -123,7 +131,47 @@ export class Pool {
       this.evolve()
     }
   }
+  private get barrierX() {
+    return (baffleColumn + 0.5) * DX - 0.6
+  }
+  prepare(level: number) {
+    const b = this.ball
+    b.prepare(level, 0, 0.164)
+    this.aim(b.aimX, b.aimZ)
+  }
+  aim(x: number, z: number) {
+    const b = this.ball,
+      r = b.r + 0.008
+    x = limit(x, -0.6 + r, 0.6 - r)
+    if (this.baffle && Math.abs(x - this.barrierX) < r) x = this.barrierX + (x < this.barrierX ? -r : r)
+    b.aim(x, limit(z, -0.4 + r, 0.4 - r))
+  }
+  private impact() {
+    const b = this.ball
+    if (!b.active) return
+    const dt = WATER_DT,
+      depth = this.depth * 0.001
+    const u = b.x / 1.2 + 0.5,
+      z = b.z / 0.8 + 0.5
+    const surface = (this.sample(u, z) ?? 0) * 0.001
+    b.advance(dt, 9.81)
+    // Drive the height field once, at water entry. The width of the
+    // zero-mean pulse follows the impactor, independent of the rain dial.
+    if (!b.hit && b.y - b.r <= Math.max(-depth, surface)) {
+      const speed = Math.sqrt(Math.max(0, b.vy * b.vy - 2 * 9.81 * Math.max(0, surface + b.r - b.y)))
+      b.touch(surface, speed)
+      const amplitude = Math.min(0.0164, 0.8 * depth, 0.0056 * Math.sqrt(b.energy))
+      this.drop(u, z, 1, (1.4 * b.r) / DX, amplitude)
+    }
+    if (b.hit) b.vy *= Math.exp(-dt * (4 + 1.6 * Math.abs(b.vy)))
+    const bed = b.r - depth
+    if (b.y <= bed) {
+      b.y = bed
+      b.vy = b.vy < -0.2 ? -0.097 * b.vy : 0
+    }
+  }
   step() {
+    this.impact()
     for (let i = this.falling.length - 1; i >= 0; i--) {
       const d = this.falling[i]
       d.t += WATER_DT

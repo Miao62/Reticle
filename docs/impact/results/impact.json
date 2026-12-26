@@ -1,0 +1,125 @@
+{
+  "tiers": [
+    {
+      "level": 1,
+      "pool": {
+        "peakMm": 3.607661696150899,
+        "netVolumeM3": 8.32789639717804e-13,
+        "entryJ": 0.4846281158070278,
+        "referenceJ": 0.484628115807028
+      },
+      "tank": {
+        "highestCm": 26.744570693969727,
+        "meanSpeedPeakMps": 0.20405495788435815,
+        "entryJ": 0.8474699540082751,
+        "penetrationM": 1.9024182465465778e-8
+      },
+      "gel": {
+        "entryJ": 0.0766924852252397,
+        "peakStrainPercent": 5.317399928287292,
+        "thresholdJ": 1.163,
+        "breakTimeS": null,
+        "pieces": 1,
+        "finalHeightCm": 9.610002487897873
+      }
+    },
+    {
+      "level": 2,
+      "pool": {
+        "peakMm": 5.705757532268763,
+        "netVolumeM3": -1.3368467252262144e-11,
+        "entryJ": 1.1428025910510473,
+        "referenceJ": 1.1428025910510478
+      },
+      "tank": {
+        "highestCm": 20.91844078063965,
+        "meanSpeedPeakMps": 0.3130989578463694,
+        "entryJ": 1.8517711585847363,
+        "penetrationM": 1.89400195804712e-8
+      },
+      "gel": {
+        "entryJ": 0.19119676294787666,
+        "peakStrainPercent": 8.74477472109307,
+        "thresholdJ": 1.163,
+        "breakTimeS": null,
+        "pieces": 1,
+        "finalHeightCm": 9.60991457104683
+      }
+    },
+    {
+      "level": 3,
+      "pool": {
+        "peakMm": 9.368735365569592,
+        "netVolumeM3": 1.2114753233515998e-11,
+        "entryJ": 2.9876681239202725,
+        "referenceJ": 2.9876681239202694
+      },
+      "tank": {
+        "highestCm": 27.825224838256837,
+        "meanSpeedPeakMps": 0.40049621154285187,
+        "entryJ": 4.349655663130395,
+        "penetrationM": 1.897862737104683e-8
+      },
+      "gel": {
+        "entryJ": 0.5094618000444778,
+        "peakStrainPercent": 14.499660743544021,
+        "thresholdJ": 1.163,
+        "breakTimeS": null,
+        "pieces": 1,
+        "finalHeightCm": 9.60996150970459
+      }
+    },
+    {
+      "level": 4,
+      "pool": {
+        "peakMm": 15.541328117251396,
+        "netVolumeM3": 1.7617419183299135e-13,
+        "entryJ": 8.0744412145465,
+        "referenceJ": 8.074441214546486
+      },
+      "tank": {
+        "highestCm": 38.7264909362793,
+        "meanSpeedPeakMps": 0.6010581690189085,
+        "entryJ": 11.28761592131425,
+        "penetrationM": 1.9013887200824975e-8
+      },
+      "gel": {
+        "entryJ": 2.7156455827926305,
+        "peakStrainPercent": 9.865917849800143,
+        "thresholdJ": 1.163,
+        "breakTimeS": 0.0375,
+        "pieces": 27,
+        "finalHeightCm": 5.754347145557404
+      }
+    }
+  ],
+  "reference": {
+    "cases": 96,
+    "velocityError": 8.881784197001252e-16,
+    "timeError": 1.0880185641326534e-14,
+    "momentumError": 9.155133597044475e-16,
+    "energyError": 1.7763568394002505e-15
+  },
+  "stress": {
+    "table": {
+      "cases": 60,
+      "secondsPerCase": 10,
+      "maxGainJ": 4.440892098500626e-15,
+      "maxDriftJ": 2.637889906509372e-13,
+      "maxOverlapM": 1.345323989709879e-8,
+      "wallOverlapM": 0
+    },
+    "gel": {
+      "shots": 162,
+      "topLevelBreaks": 54,
+      "otherBreaks": 6,
+      "partitionErrorM3": 2.168404344971009e-19
+    },
+    "tank": {
+      "drops": 10,
+      "seconds": 9.999999999999753,
+      "particles": 2352,
+      "maxOverlapM": 3.8147473069294335e-8
+    }
+  }
+}

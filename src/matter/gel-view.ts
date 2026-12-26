@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { Rig, mount, disk, ring, cards, flatVertex } from './hardware'
-import { Gel, NODE_COUNT } from './gel'
+import { Gel } from './gel'
+import { ProjectileView, polish } from './metal'
+import type { FragmentSkin } from './fragment-skin'
+import type { Fragments } from './fragments'
 import { Skin, roundedSkin } from './skin'
 
 const glassVertex = `
@@ -20,7 +23,10 @@ uniform mat4 projectionMatrix;
 uniform sampler2D farSide;
 uniform vec2 frame;
 uniform bool xray;
+uniform bool broken;
+uniform vec4 striker;
 ${cards}
+${polish}
 void main(){
   vec3 v=normalize(cameraPosition-P);
   vec3 n=normalize(N);
@@ -40,6 +46,7 @@ void main(){
   float a=clamp(dot(v,n),0.,1.);
   float F=.027+.973*pow(1.-a,4.5);
   vec3 loss=exp(-vec3(.17,.54,.46)*t);
+  if(broken)loss=exp(-vec3(.26,1.04,.79)*t);
   float key=clamp(.57+.43*dot(n,normalize(vec3(-.53,.86,.35))),0.,1.);
   float backlight=pow(max(0.,dot(n,normalize(vec3(-.52,.60,-.77)))),2.);
   vec3 transmit=vec3(.76,.17,.045)*(.53+.54*key);
@@ -67,6 +74,19 @@ void main(){
   c+=vec3(.25,.04,.016)*exp(-sq((a-.36)/.16));
   c+=vec3(1.36,1.14,.97)*pow(max(0.,dot(reflection,normalize(vec3(.24,.22,-.9)))),156.);
   c+=vec3(.84,.78,.72)*pow(max(0.,dot(reflection,normalize(vec3(-.2,1.,.05)))),228.);
+  if(broken) {
+    c*=vec3(.94,.69,.75)+vec3(.06,.31,.25)*smoothstep(.35,1.18,glint);
+    c+=vec3(.051,.002,.004)*smoothstep(1.,4.,t);
+  }
+  if(striker.w>0.){
+    float d=length(striker.xyz-P)-striker.w;
+    c*=1.-.61*exp(-max(0.,d)*1.36);
+    float a=sphereEntry(P,reflection,striker);
+    if(a>0.) {
+      vec3 norm=normalize(P+a*reflection-striker.xyz);
+      c=mix(c,chromeLight(-reflection,norm,0.,vec3(.54,.03,.008)),.085+.4*F);
+    }
+  }
   if(xray)c*=.34;
   gl_FragColor=vec4(c,1.);
 }`
@@ -75,6 +95,7 @@ void main(){
 // The plate engraving is a metric ruler; neither affects the solver.
 const base = `
 uniform sampler2D shade;
+uniform vec4 striker;
 varying vec3 P;
 ${cards}
 void main(){
@@ -99,6 +120,11 @@ void main(){
   col*=1.-projected.x*.87;
   col+=vec3(.125,.013,.01)*projected.y*(1.-.87*projected.x);
   col+=vec3(.25,.025,.005)*projected.z*(1.-projected.x);
+  if(striker.w>0.) {
+    float y=max(0.,striker.y-striker.w),d=distance(p,striker.xz);
+    col*=1.-.85*exp(-sq(d/(striker.w+.22*y))-.37*y);
+    col+=vec3(.045,.074,.09)*exp(-sq((d-striker.w)/.55)-.72*y);
+  }
   col+=vec3(.005)*(hash21(floor(gl_FragCoord.xy))-.5);
   gl_FragColor=vec4(col,1.);
 }`
@@ -113,19 +139,28 @@ export class GelView {
   private shadowMap = new T.DataTexture(new Uint8Array(mapSize * mapSize * 4), mapSize, mapSize)
   private bubbles: Skin
   private wire: T.LineSegments
+  private projectile: ProjectileView
+  private wholeWire: T.BufferGeometry
+  private wholeDots: T.BufferGeometry
+  private fragmentWire?: T.BufferGeometry
+  private fragmentNodes?: T.BufferGeometry
   private nodes: T.Points
   private dots: T.Points
   private uniforms = {
+    broken: { value: false },
+    striker: { value: new T.Vector4() },
     farSide: { value: this.farSide.texture },
     frame: { value: new T.Vector2() },
     xray: { value: false }
   }
   constructor(
     environment: T.Texture,
-    readonly gel: Gel
+    readonly gel: Gel,
+    private brokenSkin: FragmentSkin
   ) {
     const rig = (this.rig = new Rig(environment, 32, 32, -2.1, true))
     const { scene, steel, obsidian, brass, dark, silver } = rig
+    this.projectile = new ProjectileView(scene, gel.ball)
     disk(scene, obsidian, 15.3, 0.67, -1.74)
     disk(scene, steel, 15.7, 0.28, -1.48)
     disk(scene, dark, 16, 1.18, -0.82)
@@ -140,7 +175,7 @@ export class GelView {
       scene,
       new T.CircleGeometry(14.79, 160),
       new T.ShaderMaterial({
-        uniforms: { shade: { value: tex } },
+        uniforms: { shade: { value: tex }, striker: this.uniforms.striker },
         vertexShader: flatVertex,
         fragmentShader: base
       })
@@ -185,9 +220,16 @@ export class GelView {
         vertexShader: `
         attribute float diameter;
         uniform vec2 frame;
+        uniform vec4 striker;
         varying float size;
         void main(){
           gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+          if(striker.w>0.){
+            vec3 viewRay=normalize(position-cameraPosition);
+            float along=dot(striker.xyz-cameraPosition,viewRay);
+            if(along<length(position-cameraPosition) && length(cameraPosition+along*viewRay-striker.xyz)<striker.w)
+              gl_Position=vec4(2.,2.,2.,1.);
+          }
           size=.5*frame.y*projectionMatrix[1][1]*diameter/gl_Position.w;
           gl_PointSize=max(size,1.);
         }`,
@@ -205,7 +247,7 @@ export class GelView {
     ))
     dots.frustumCulled = false
     scene.add(dots)
-    const lattice = new T.BufferGeometry()
+    const lattice = (this.wholeWire = new T.BufferGeometry())
     const attr = new T.BufferAttribute(gel.p, 3).setUsage(T.DynamicDrawUsage)
     lattice.setAttribute('position', attr)
     const ids: number[] = []
@@ -225,7 +267,7 @@ export class GelView {
         opacity: 0.38
       })
     )
-    const pointsGeo = new T.BufferGeometry()
+    const pointsGeo = (this.wholeDots = new T.BufferGeometry())
     pointsGeo.setAttribute('position', attr)
     this.nodes = new T.Points(
       pointsGeo,
@@ -243,11 +285,19 @@ export class GelView {
       scene.add(mesh)
     }
   }
-  private shadow() {
-    const d = this.shadowMap.image.data as Uint8Array,
-      p = this.gel.p
+  private fragmentGeometry(f: Fragments) {
+    this.brokenSkin.prepare(f)
+    const points = new T.BufferAttribute(f.p, 3).setUsage(T.DynamicDrawUsage)
+    this.fragmentWire = new T.BufferGeometry()
+    this.fragmentWire.setAttribute('position', points)
+    this.fragmentWire.setIndex(new T.BufferAttribute(f.wire, 1))
+    this.fragmentNodes = new T.BufferGeometry()
+    this.fragmentNodes.setAttribute('position', points)
+  }
+  private shadow(p: Float32Array) {
+    const d = this.shadowMap.image.data as Uint8Array
     d.fill(0)
-    for (let i = 0; i < NODE_COUNT * 3; i += 3) {
+    for (let i = 0; i < p.length; i += 3) {
       const y = p[i + 1] * 100,
         contact = Math.exp(-y * 1.17)
       const x = ((p[i] * 100) / 32 + 0.5) * mapSize,
@@ -268,9 +318,32 @@ export class GelView {
   }
   update(r: T.WebGLRenderer, camera: T.Camera, width: number, height: number) {
     const { gel, uniforms } = this
-    this.skin.update(gel)
-    this.bubbles.update(gel)
-    this.shadow()
+    const parts = gel.fragments
+    this.projectile.update(uniforms.striker.value, gel.broken)
+    uniforms.broken.value = gel.broken
+    if (parts) {
+      if (!this.fragmentWire) this.fragmentGeometry(parts)
+      this.brokenSkin.update(parts.p)
+      this.wire.geometry = this.fragmentWire!
+      this.nodes.geometry = this.fragmentNodes!
+      this.shell.geometry = this.far.geometry = this.brokenSkin.geometry
+      const bubbles = this.bubbles.geometry.attributes.position
+      for (let i = 0; i < bubbles.count; i++) {
+        const part = parts.pieces[i % parts.pieces.length]
+        const j = part.start,
+          k = j + 3 + 3 * (i % part.cell.vertices.length)
+        const p = parts.p
+        bubbles.setXYZ(i, 52 * p[j] + 48 * p[k], 52 * p[j + 1] + 48 * p[k + 1], 52 * p[j + 2] + 48 * p[k + 2])
+      }
+      bubbles.needsUpdate = true
+    } else {
+      this.shell.geometry = this.far.geometry = this.skin.geometry
+      this.wire.geometry = this.wholeWire
+      this.nodes.geometry = this.wholeDots
+      this.skin.update(gel)
+      this.bubbles.update(gel)
+    }
+    this.shadow(parts?.p ?? gel.p)
     uniforms.frame.value.set(width, height)
     uniforms.xray.value = this.wire.visible = this.nodes.visible = gel.cage
     this.dots.visible = !gel.cage
@@ -286,6 +359,15 @@ export class GelView {
     this.farSide.dispose()
   }
   dispose() {
+    for (const g of [
+      this.wholeWire,
+      this.wholeDots,
+      this.skin.geometry,
+      this.fragmentWire,
+      this.fragmentNodes,
+      this.brokenSkin.geometry
+    ])
+      if (g && g !== this.wire.geometry && g !== this.nodes.geometry && g !== this.shell.geometry) g.dispose()
     this.rig.dispose()
     this.farSide.dispose()
     this.shadowMap.dispose()

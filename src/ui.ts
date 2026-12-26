@@ -231,7 +231,7 @@ function archive(s: State) {
        .map(([a, b]) => line(a, b))
        .join('')}</dl>
    </details>
-   <details><summary>关于分划与第三方声明 ${svg('chevron', 16)}</summary><p>Reticle · 分划　v1.3.0<br>物质与光的交互式数字博物馆</p><pre class="notices"></pre></details>
+   <details><summary>关于分划与第三方声明 ${svg('chevron', 16)}</summary><p>Reticle · 分划　v1.4.0<br>物质与光的交互式数字博物馆</p><pre class="notices"></pre></details>
    <div class="end-note">Reticle &nbsp; · &nbsp; An Optical Study of Matter</div>
   </div>
  </aside>`

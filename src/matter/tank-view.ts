@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Rig, flatVertex, cards, block, mount, ring, disk } from './hardware'
 import { Tank, TW, TH } from './tank'
+import { ProjectileView, polish } from './metal'
 
 // The 2D particles are splatted into an optical density field. The camera
 // sees a shallow extrusion of that contour, not a 3D pressure solve.
@@ -26,7 +27,9 @@ varying vec3 P;
 uniform sampler2D field;
 uniform bool particles;
 uniform vec3 paddle;
+uniform vec4 striker;
 ${cards}
+${polish}
 const vec2 box=vec2(84.,46.);
 const vec3 halfBox=vec3(42.,23.,4.);
 vec3 measure(vec2 p){
@@ -113,6 +116,20 @@ void main(){
     color+=vec3(1.2,1.7,1.8)*pow(max(0.,dot(r,normalize(vec3(-.26,.84,.63)))),32.);
     color+=vec3(.36,.68,.8)*exp(-sq((info.x-.61)/.09))*smoothstep(.12,.32,length(g));
   }
+  if(striker.w>0.) {
+    float tBall=sphereEntry(P,ray,striker);
+    float gap=length(P.xy-striker.xy)-striker.w;
+    color*=1.-.4*exp(-sq(max(0.,gap)/1.1));
+    if(tBall>=0.&&tBall<=limit+.001) {
+      vec3 hit=P+ray*tBall, n=normalize(hit-striker.xyz);
+      vec2 outPos=striker.xy+normalize(hit.xy-striker.xy+vec2(.0001))*(striker.w+.85);
+      float wet=smoothstep(.04,.8,measure(outPos).r);
+      vec3 alloy=chromeLight(v,n,0.,vec3(.008,.214,.27));
+      alloy*=1.-.82*(1.-smoothstep(-1.,-.64,n.y))*exp(-max(0.,hit.y+23.));
+      color=mix(alloy,alloy*vec3(.37,.79,.89)+vec3(.001,.046,.07),.7*wet);
+      color+=vec3(.06,.26,.32)*pow(1.-max(0.,dot(v,n)),2.)*wet;
+    }
+  }
   float edge=exp(-2.7*(42.-abs(P.x)))+exp(-2.2*(23.-abs(P.y)));
   color+=vec3(.09,.17,.21)*edge;
   color+=vec3(.05,.11,.14)*exp(-sq((P.x*.68+P.y*.31+18.)/2.6))*.26;
@@ -148,7 +165,9 @@ export class TankView {
   private speed = new Float32Array(TW * TH)
   private camera = new T.Camera()
   private rule = graduated()
+  private projectile: ProjectileView
   private parameters = {
+    striker: { value: new T.Vector4() },
     field: { value: this.fill.texture },
     particles: { value: false },
     paddle: { value: new T.Vector3() }
@@ -159,6 +178,7 @@ export class TankView {
   ) {
     const rig = (this.rig = new Rig(environment, 98, 22, -29))
     const { scene, silver, brass, obsidian, dark, steel } = rig
+    this.projectile = new ProjectileView(scene, tank.ball)
     const points = new T.BufferGeometry()
     points.setAttribute('position', new T.BufferAttribute(this.data, 3).setUsage(T.DynamicDrawUsage))
     points.setAttribute('speed', new T.BufferAttribute(this.speed, 1).setUsage(T.DynamicDrawUsage))
@@ -233,6 +253,7 @@ export class TankView {
     cloud.geometry.attributes.position.needsUpdate = true
     cloud.geometry.attributes.speed.needsUpdate = true
     u.particles.value = t.particles
+    this.projectile.update(u.striker.value)
     u.paddle.value.set(t.paddle.x - TW / 2, t.paddle.y - TH / 2, t.paddle.on ? t.paddle.r : 0)
     r.setRenderTarget(this.fill)
     r.render(cloud, this.camera)

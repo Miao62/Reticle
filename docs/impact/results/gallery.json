@@ -1,0 +1,241 @@
+{
+  "browser": "159.0.8154.113",
+  "width": 768,
+  "height": 480,
+  "issues": [],
+  "baseline": {
+    "sha256": "1166a65f624e69ffbfd01c230536ba2df5f5c8b4319e4c5d5b9d783f2f2e7a63",
+    "out": [
+      {
+        "id": 0,
+        "exhibit": "c76c176896d032645cfe21896e09cdbbe397101b5dbd0a89f5d320f5e2d1d973",
+        "experiment": "8bc0e7db8c3f4a30d1f5428509ade6bb2b41245d9402651b2990f4b6539d1f0a",
+        "restored": "8bc0e7db8c3f4a30d1f5428509ade6bb2b41245d9402651b2990f4b6539d1f0a"
+      },
+      {
+        "id": 1,
+        "exhibit": "d39c9d1095ff6b0254fbadc7015a1aa8aa8a1eafff90bb8be61ab8b0f195b446",
+        "experiment": "fd93b735893c75fe01d49e7d4b8964a0af6d1255d362b3735eea534ac31637fc",
+        "restored": "fd93b735893c75fe01d49e7d4b8964a0af6d1255d362b3735eea534ac31637fc"
+      },
+      {
+        "id": 2,
+        "exhibit": "9c634a088f58ebe1056047fde900ccce520af7a0477f82b9ae8c385150104ae9",
+        "experiment": "e3622ff10726985abbf8abb28ce83243b50e5bf06de40500424d1cd3829b4144",
+        "restored": "e3622ff10726985abbf8abb28ce83243b50e5bf06de40500424d1cd3829b4144"
+      },
+      {
+        "id": 3,
+        "exhibit": "47e70b488e9008d04057003dfa27a7e2a235d4e3e164cd152c22771583e51a00",
+        "experiment": "2801c0bcb092340f2509741ff2f8f467cc1040a3281745afdcdeca28158c42fb",
+        "restored": "2801c0bcb092340f2509741ff2f8f467cc1040a3281745afdcdeca28158c42fb"
+      },
+      {
+        "id": 4,
+        "exhibit": "270003f73a466377a17622a70404fc9ce7e2bd770a3307fad8d437e442b3369f",
+        "experiment": "3a5d5d688661a3bc2a843f12ab1b72efa83cf5bb195fa76df05947a5d42a1720",
+        "restored": "3a5d5d688661a3bc2a843f12ab1b72efa83cf5bb195fa76df05947a5d42a1720"
+      },
+      {
+        "id": 5,
+        "exhibit": "c86efbf6a13fa56c26f9e13c678fe89d17e1e95e8aae2fd6e223a2be3da9c829",
+        "experiment": "0f4e674ae7e746512c4e09e202b5b9c477bec43dbcc278c7d71de0ac0f103155",
+        "restored": "0f4e674ae7e746512c4e09e202b5b9c477bec43dbcc278c7d71de0ac0f103155"
+      },
+      {
+        "id": 6,
+        "exhibit": "1efe6d43555a64c22c06b8fbe1c568dba907ced3e88cf4d78a8a5c8254876a96",
+        "experiment": "512a6429a538410b429c481118841e5b9ce40ec8acbad6f0e0878066bbad9172",
+        "restored": "512a6429a538410b429c481118841e5b9ce40ec8acbad6f0e0878066bbad9172"
+      },
+      {
+        "id": 7,
+        "exhibit": "491aac7eb7ca08c15110686df31f5701fa93ba7b7a48f93b9d92e0b6207144d8",
+        "experiment": "0118e139edffc94f34747e3b584855ba012f2baa2c070b12121fff04c4d514e1",
+        "restored": "0118e139edffc94f34747e3b584855ba012f2baa2c070b12121fff04c4d514e1"
+      },
+      {
+        "id": 8,
+        "exhibit": "6d2b4d05da26166672d7b7a73b5390a04473cdce9fe01fbbc633dd554cf8b2fb",
+        "experiment": "bbbe7fc1a3774e8647fb211d43d2d89b565584cfe7b12e6c35758b92b0940e15",
+        "restored": "bbbe7fc1a3774e8647fb211d43d2d89b565584cfe7b12e6c35758b92b0940e15"
+      },
+      {
+        "id": 9,
+        "exhibit": "fa9ab266330ec1ea08c165683109b06c511dcd40b994b40a979aea0d7407c23c",
+        "experiment": "143336ee40d1f09ce56c00d82493afeedf83e61d85896ecc5cf227c437fc7580",
+        "restored": "143336ee40d1f09ce56c00d82493afeedf83e61d85896ecc5cf227c437fc7580"
+      },
+      {
+        "id": 10,
+        "exhibit": "556616879dcc20fb53ae187173539b63f6b874956f468eb5c38dc3b919e17525",
+        "experiment": "df96b8c613a5eb7c571c31ca33a8a16914de51672a629e95dcaa56c4244402ed",
+        "restored": "df96b8c613a5eb7c571c31ca33a8a16914de51672a629e95dcaa56c4244402ed"
+      },
+      {
+        "id": 11,
+        "exhibit": "4306f8601831a8a548ffe6cb64738636ae6ccdc517c756e6200587d1ad665591",
+        "experiment": "d2c7b7980b6504948671338eef264a23622f05a3960872109770297c212e8a52",
+        "restored": "d2c7b7980b6504948671338eef264a23622f05a3960872109770297c212e8a52"
+      },
+      {
+        "id": 12,
+        "exhibit": "cc999e6d005ea0ac662d84f02b4a7dce8744ec79a450a1806114f5ac6aeea571",
+        "experiment": "64f345e94a5a83c2078715f88a301e41d243291f1bc479d1f488b75e0b399473",
+        "restored": "64f345e94a5a83c2078715f88a301e41d243291f1bc479d1f488b75e0b399473"
+      },
+      {
+        "id": 13,
+        "exhibit": "e66ffab99525471e8645afb335524b7ce89bc1c2624460acfda355fa10827747",
+        "experiment": "df50022872eab4631a14b0a5600570838c94ff7dd89a73fcb01fcbc83bbb1620",
+        "restored": "df50022872eab4631a14b0a5600570838c94ff7dd89a73fcb01fcbc83bbb1620"
+      },
+      {
+        "id": 14,
+        "exhibit": "e063dbc34f822aae8cd1b3c806b93a537c1a5d9b9808f0c262d0cc6a96a1c04f",
+        "experiment": "970fc0bc6592852ea03100e0eb5091510cb4fd0362bec5ab86529958497f9661",
+        "restored": "970fc0bc6592852ea03100e0eb5091510cb4fd0362bec5ab86529958497f9661"
+      },
+      {
+        "id": 15,
+        "exhibit": "ec43a53e685d83e767a7884218b52cc2aa64b29fbfb7cf0698e02effb6730b4d",
+        "experiment": "833ecd50719d9934cfb640da46ab0667a8adeef36642c7050b123e5e8c7d88d9",
+        "restored": "833ecd50719d9934cfb640da46ab0667a8adeef36642c7050b123e5e8c7d88d9"
+      },
+      {
+        "id": 16,
+        "exhibit": "610959d92ba4526669ad460ce3119bc60dd75bd7e3c5600db3017029ae5a1bbd",
+        "experiment": "29757cef4d306370f0580edd23670649f9f098662da952d3b2d3e6b972fba4a7",
+        "restored": "29757cef4d306370f0580edd23670649f9f098662da952d3b2d3e6b972fba4a7"
+      }
+    ],
+    "startup": {
+      "first": "a71abc59483e6d1326a8b47441dd5654854f897a7ce0fd006374d8b8a1140a47",
+      "second": "c76c176896d032645cfe21896e09cdbbe397101b5dbd0a89f5d320f5e2d1d973",
+      "changed": 98,
+      "maxAbs": 0.00006103515625,
+      "channels": 1474560
+    },
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "glError": 0,
+    "errors": []
+  },
+  "bench": {
+    "sha256": "3294fc801fd938ca6d98b25251ce772fe5ad88b8183ad669bc4146e45aea1c97",
+    "out": [
+      {
+        "id": 0,
+        "exhibit": "c76c176896d032645cfe21896e09cdbbe397101b5dbd0a89f5d320f5e2d1d973",
+        "experiment": "8bc0e7db8c3f4a30d1f5428509ade6bb2b41245d9402651b2990f4b6539d1f0a",
+        "restored": "8bc0e7db8c3f4a30d1f5428509ade6bb2b41245d9402651b2990f4b6539d1f0a"
+      },
+      {
+        "id": 1,
+        "exhibit": "d39c9d1095ff6b0254fbadc7015a1aa8aa8a1eafff90bb8be61ab8b0f195b446",
+        "experiment": "fd93b735893c75fe01d49e7d4b8964a0af6d1255d362b3735eea534ac31637fc",
+        "restored": "fd93b735893c75fe01d49e7d4b8964a0af6d1255d362b3735eea534ac31637fc"
+      },
+      {
+        "id": 2,
+        "exhibit": "9c634a088f58ebe1056047fde900ccce520af7a0477f82b9ae8c385150104ae9",
+        "experiment": "e3622ff10726985abbf8abb28ce83243b50e5bf06de40500424d1cd3829b4144",
+        "restored": "e3622ff10726985abbf8abb28ce83243b50e5bf06de40500424d1cd3829b4144"
+      },
+      {
+        "id": 3,
+        "exhibit": "47e70b488e9008d04057003dfa27a7e2a235d4e3e164cd152c22771583e51a00",
+        "experiment": "2801c0bcb092340f2509741ff2f8f467cc1040a3281745afdcdeca28158c42fb",
+        "restored": "2801c0bcb092340f2509741ff2f8f467cc1040a3281745afdcdeca28158c42fb"
+      },
+      {
+        "id": 4,
+        "exhibit": "270003f73a466377a17622a70404fc9ce7e2bd770a3307fad8d437e442b3369f",
+        "experiment": "3a5d5d688661a3bc2a843f12ab1b72efa83cf5bb195fa76df05947a5d42a1720",
+        "restored": "3a5d5d688661a3bc2a843f12ab1b72efa83cf5bb195fa76df05947a5d42a1720"
+      },
+      {
+        "id": 5,
+        "exhibit": "c86efbf6a13fa56c26f9e13c678fe89d17e1e95e8aae2fd6e223a2be3da9c829",
+        "experiment": "0f4e674ae7e746512c4e09e202b5b9c477bec43dbcc278c7d71de0ac0f103155",
+        "restored": "0f4e674ae7e746512c4e09e202b5b9c477bec43dbcc278c7d71de0ac0f103155"
+      },
+      {
+        "id": 6,
+        "exhibit": "1efe6d43555a64c22c06b8fbe1c568dba907ced3e88cf4d78a8a5c8254876a96",
+        "experiment": "512a6429a538410b429c481118841e5b9ce40ec8acbad6f0e0878066bbad9172",
+        "restored": "512a6429a538410b429c481118841e5b9ce40ec8acbad6f0e0878066bbad9172"
+      },
+      {
+        "id": 7,
+        "exhibit": "491aac7eb7ca08c15110686df31f5701fa93ba7b7a48f93b9d92e0b6207144d8",
+        "experiment": "0118e139edffc94f34747e3b584855ba012f2baa2c070b12121fff04c4d514e1",
+        "restored": "0118e139edffc94f34747e3b584855ba012f2baa2c070b12121fff04c4d514e1"
+      },
+      {
+        "id": 8,
+        "exhibit": "6d2b4d05da26166672d7b7a73b5390a04473cdce9fe01fbbc633dd554cf8b2fb",
+        "experiment": "bbbe7fc1a3774e8647fb211d43d2d89b565584cfe7b12e6c35758b92b0940e15",
+        "restored": "bbbe7fc1a3774e8647fb211d43d2d89b565584cfe7b12e6c35758b92b0940e15"
+      },
+      {
+        "id": 9,
+        "exhibit": "fa9ab266330ec1ea08c165683109b06c511dcd40b994b40a979aea0d7407c23c",
+        "experiment": "143336ee40d1f09ce56c00d82493afeedf83e61d85896ecc5cf227c437fc7580",
+        "restored": "143336ee40d1f09ce56c00d82493afeedf83e61d85896ecc5cf227c437fc7580"
+      },
+      {
+        "id": 10,
+        "exhibit": "556616879dcc20fb53ae187173539b63f6b874956f468eb5c38dc3b919e17525",
+        "experiment": "df96b8c613a5eb7c571c31ca33a8a16914de51672a629e95dcaa56c4244402ed",
+        "restored": "df96b8c613a5eb7c571c31ca33a8a16914de51672a629e95dcaa56c4244402ed"
+      },
+      {
+        "id": 11,
+        "exhibit": "4306f8601831a8a548ffe6cb64738636ae6ccdc517c756e6200587d1ad665591",
+        "experiment": "d2c7b7980b6504948671338eef264a23622f05a3960872109770297c212e8a52",
+        "restored": "d2c7b7980b6504948671338eef264a23622f05a3960872109770297c212e8a52"
+      },
+      {
+        "id": 12,
+        "exhibit": "cc999e6d005ea0ac662d84f02b4a7dce8744ec79a450a1806114f5ac6aeea571",
+        "experiment": "64f345e94a5a83c2078715f88a301e41d243291f1bc479d1f488b75e0b399473",
+        "restored": "64f345e94a5a83c2078715f88a301e41d243291f1bc479d1f488b75e0b399473"
+      },
+      {
+        "id": 13,
+        "exhibit": "e66ffab99525471e8645afb335524b7ce89bc1c2624460acfda355fa10827747",
+        "experiment": "df50022872eab4631a14b0a5600570838c94ff7dd89a73fcb01fcbc83bbb1620",
+        "restored": "df50022872eab4631a14b0a5600570838c94ff7dd89a73fcb01fcbc83bbb1620"
+      },
+      {
+        "id": 14,
+        "exhibit": "e063dbc34f822aae8cd1b3c806b93a537c1a5d9b9808f0c262d0cc6a96a1c04f",
+        "experiment": "970fc0bc6592852ea03100e0eb5091510cb4fd0362bec5ab86529958497f9661",
+        "restored": "970fc0bc6592852ea03100e0eb5091510cb4fd0362bec5ab86529958497f9661"
+      },
+      {
+        "id": 15,
+        "exhibit": "ec43a53e685d83e767a7884218b52cc2aa64b29fbfb7cf0698e02effb6730b4d",
+        "experiment": "833ecd50719d9934cfb640da46ab0667a8adeef36642c7050b123e5e8c7d88d9",
+        "restored": "833ecd50719d9934cfb640da46ab0667a8adeef36642c7050b123e5e8c7d88d9"
+      },
+      {
+        "id": 16,
+        "exhibit": "610959d92ba4526669ad460ce3119bc60dd75bd7e3c5600db3017029ae5a1bbd",
+        "experiment": "29757cef4d306370f0580edd23670649f9f098662da952d3b2d3e6b972fba4a7",
+        "restored": "29757cef4d306370f0580edd23670649f9f098662da952d3b2d3e6b972fba4a7"
+      }
+    ],
+    "startup": {
+      "first": "c76c176896d032645cfe21896e09cdbbe397101b5dbd0a89f5d320f5e2d1d973",
+      "second": "c76c176896d032645cfe21896e09cdbbe397101b5dbd0a89f5d320f5e2d1d973",
+      "changed": 0,
+      "maxAbs": 0,
+      "channels": 1474560
+    },
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "glError": 0,
+    "errors": []
+  },
+  "differences": []
+}

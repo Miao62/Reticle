@@ -1,5 +1,7 @@
 # Reticle 测试记录
 
+[**v1.4.0 钢球入水、果冻碎裂、平面碰撞与桌面实测**](IMPACT_VERIFICATION.md)
+
 [**v1.3.0 物态仿真、数值压力测试、桌面性能与原光学工作区回归**](MATTER_VERIFICATION.md)
 
 [**v1.2.0 光学实验台、原生窗口与 17 件标本的对照验证**](BENCH_VERIFICATION.md)

@@ -1,3 +1,7 @@
+import { Triangle, Vector3 } from 'three'
+import { SteelBall } from './impact.ts'
+import { Fragments } from './fragments.ts'
+
 // A volume of equal-mass particles, not a deformed shell. All positions
 // are in metres. The unitless firmness dial controls relative compliance.
 export const N = 6,
@@ -11,6 +15,23 @@ type Point = [number, number, number]
 type Hold = { weights: Float32Array; offset: Float32Array; target: Point }
 
 export class Gel {
+  readonly ball = new SteelBall('gel')
+  private cells?: Fragments
+  private triangle = new Triangle()
+  private center = new Vector3()
+  private near = new Vector3()
+  private weights = new Vector3()
+  private failure = false
+  broken = false
+  get fragments() {
+    return this.broken ? this.cells : undefined
+  }
+  get partition() {
+    return (this.cells ??= new Fragments(EDGE))
+  }
+  get threshold() {
+    return 0.91 + 0.0055 * this.firmness
+  }
   readonly p = new Float32Array(NODE_COUNT * 3)
   readonly v = new Float32Array(NODE_COUNT * 3)
   readonly rest = new Float32Array(NODE_COUNT * 3)
@@ -93,14 +114,47 @@ export class Gel {
   }
   reset(lift = 0) {
     this.release()
+    this.ball.clear()
+    this.broken = this.failure = false
     this.p.set(this.rest)
     this.v.fill(0)
     this.time = this.squeeze = 0
     this.skew = 1
     for (let i = 1; i < this.p.length; i += 3) this.p[i] += lift
   }
+  prepare(level: number) {
+    if (this.broken) this.reset()
+    this.release()
+    this.failure = false
+    this.squeeze = 0
+    const b = this.ball
+    const h = this.height() * 0.01
+    b.prepare(level, h, Math.max(0.193, h + 0.081))
+    this.aim(b.aimX, b.aimZ)
+  }
+  private top() {
+    let x = 0,
+      z = 0
+    for (let a = 0; a < N; a++)
+      for (let c = 0; c < N; c++) {
+        const i = node(a, N - 1, c)
+        x += this.p[i]
+        z += this.p[i + 2]
+      }
+    return { x: x / (N * N), z: z / (N * N) }
+  }
+  aim(x: number, z: number) {
+    const c = this.top(),
+      b = this.ball
+    const dx = clamp(x - c.x, -0.034, 0.034),
+      dz = clamp(z - c.z, -0.034, 0.034)
+    b.aim(c.x + dx, c.z + dz)
+    b.targetY = this.height() * 0.01
+  }
   toss() {
     this.release()
+    if (this.fragments) return this.fragments.nudge(0.16, 1.24)
+    this.ball.clear()
     this.squeeze = 0
     // A centred lift and release, with a small asymmetric kick.
     this.skew *= -1
@@ -116,15 +170,18 @@ export class Gel {
   }
   press() {
     this.release()
+    if (this.fragments) return this.fragments.press()
     this.squeeze = 0.34
   }
   push() {
     this.skew *= -1
+    if (this.fragments) return this.fragments.nudge(this.skew * 0.83, 0.19)
     for (let i = 0; i < this.p.length; i += 3) {
       this.v[i] += this.skew * (this.rest[i + 1] / EDGE - 0.26) * 1.54
     }
   }
   poke() {
+    if (this.fragments) return this.fragments.nudge(0.28, -1.32, true)
     if (!this.grip) return
     for (let i = 0; i < NODE_COUNT; i++) {
       const s = this.grip.weights[i]
@@ -134,9 +191,10 @@ export class Gel {
     }
   }
   get held() {
-    return !!this.grip
+    return this.fragments?.held ?? !!this.grip
   }
   grab(point: Point) {
+    if (this.fragments) return this.fragments.grab(...point)
     const weights = new Float32Array(NODE_COUNT),
       offset = new Float32Array(this.p.length)
     let best = 0
@@ -155,10 +213,13 @@ export class Gel {
     this.squeeze = 0
   }
   drag(x: number, y: number, z: number) {
+    if (this.fragments)
+      return this.fragments.drag(clamp(x, -0.15, 0.15), clamp(y, 0, 0.23), clamp(z, -0.15, 0.15))
     if (this.grip) this.grip.target = [clamp(x, -0.095, 0.095), clamp(y, 0, 0.24), clamp(z, -0.095, 0.095)]
   }
   release() {
     this.grip = undefined
+    this.fragments?.release()
   }
   private attract() {
     const { grip: g, p } = this
@@ -308,9 +369,91 @@ export class Gel {
       p[i + 1] = Math.min(0.33, p[i + 1])
     }
   }
+  // Closest-point triangle contact distributes a sphere correction over
+  // three nodes. This also catches the smallest ball between grid nodes.
+  private contact() {
+    const { p, ball: b, triangle: t, near, center, weights: w, surface: f } = this
+    const inv = 1 / (NODE_COUNT * b.mass),
+      r = b.r
+    for (let k = 0; k < f.length; k += 3) {
+      const i = f[k],
+        j = f[k + 1],
+        l = f[k + 2]
+      if (
+        Math.max(p[i + 1], p[j + 1], p[l + 1]) < b.y - r ||
+        Math.min(p[i + 1], p[j + 1], p[l + 1]) > b.y + r ||
+        Math.max(p[i], p[j], p[l]) < b.x - r ||
+        Math.min(p[i], p[j], p[l]) > b.x + r ||
+        Math.max(p[i + 2], p[j + 2], p[l + 2]) < b.z - r ||
+        Math.min(p[i + 2], p[j + 2], p[l + 2]) > b.z + r
+      )
+        continue
+      t.a.fromArray(p, i)
+      t.b.fromArray(p, j)
+      t.c.fromArray(p, l)
+      center.set(b.x, b.y, b.z)
+      t.closestPointToPoint(center, near)
+      const d2 = center.distanceToSquared(near)
+      if (!(d2 < r * r) || !t.getBarycoord(near, w)) continue
+      if (!b.hit) {
+        b.touch(near.y)
+        this.failure = b.energy >= this.threshold
+      }
+      const dist = Math.sqrt(d2)
+      if (dist < 1e-9) t.getNormal(center)
+      else center.sub(near).divideScalar(dist)
+      const delta = (r - dist) / (inv + w.lengthSq())
+      center.multiplyScalar(delta)
+      b.x += center.x * inv
+      b.y += center.y * inv
+      b.z += center.z * inv
+      p[i] -= center.x * w.x
+      p[i + 1] -= center.y * w.x
+      p[i + 2] -= center.z * w.x
+      p[j] -= center.x * w.y
+      p[j + 1] -= center.y * w.y
+      p[j + 2] -= center.z * w.y
+      p[l] -= center.x * w.z
+      p[l + 1] -= center.y * w.z
+      p[l + 2] -= center.z * w.z
+    }
+  }
+  private finishBall(b: SteelBall, x: number, y: number, z: number) {
+    const r = Math.hypot(b.x, b.z),
+      edge = 0.153 - b.r
+    if (r > edge) {
+      b.x *= edge / r
+      b.z *= edge / r
+    }
+    const base = b.y <= b.r
+    if (base) {
+      if (!b.hit) b.land()
+      b.y = b.r
+    }
+    const damping = base ? 0.94 : b.hit ? 0.997 : 1
+    b.vx = clamp(((b.x - x) / GEL_DT) * damping, -3, 3)
+    b.vz = clamp(((b.z - z) / GEL_DT) * damping, -3, 3)
+    b.vy = base
+      ? b.vy < -0.14
+        ? -0.24 * b.vy
+        : 0
+      : clamp((b.y - y) / GEL_DT - 0.5 * GEL_DT * this.gravity, -4.9, 3.2)
+  }
   step() {
     const dt = GEL_DT,
       { p, v, previous, gravity } = this
+    const b = this.ball,
+      x0 = b.x,
+      y0 = b.y,
+      z0 = b.z
+    if (b.aiming) this.aim(b.aimX, b.aimZ)
+    if (b.active) b.advance(dt, gravity)
+    if (this.fragments) {
+      this.fragments.step(b, dt, gravity, this.firmness, this.damping)
+      if (b.active) this.finishBall(b, x0, y0, z0)
+      this.time += dt
+      return
+    }
     const alpha = 32 * Math.exp(-0.042 * this.firmness)
     previous.set(p)
     let mx = 0,
@@ -331,9 +474,11 @@ export class Gel {
       this.attract()
       this.stretch(alpha)
       this.volume(0.32 + alpha * 0.085)
+      if (b.active) this.contact()
       this.projectBounds(hold)
     }
     this.preserveVolume(hold)
+    if (b.active) this.contact()
     this.projectBounds(false)
     // Internal damping acts relative to the mean velocity so it does not
     // slow free fall. Coulomb-like sliding loss is confined to contact.
@@ -351,10 +496,21 @@ export class Gel {
         : clamp(((p[i + 1] - previous[i + 1]) * drag) / dt + my, -2.9, 2.9)
       v[i + 2] = clamp((((p[i + 2] - previous[i + 2]) * drag) / dt + mz) * friction, -2.8, 2.8)
     }
+    if (b.active) {
+      this.finishBall(b, x0, y0, z0)
+      // Trigger only after a real surface hit and a short compression
+      // interval. Changing hardness afterwards cannot undo a fracture.
+      if (this.failure && b.hit && b.sinceHit >= 2 * dt) {
+        this.release()
+        this.partition.split(p, v, N, b)
+        this.broken = true
+      }
+    }
     this.time += dt
   }
   // Root mean square axial strain on structural and shear links.
   strain() {
+    if (this.fragments) return this.fragments.strain()
     const { p, links: l, lengths: r } = this
     let s = 0
     for (let k = 0; k < r.length; k++) {
@@ -368,8 +524,9 @@ export class Gel {
     return 100 * Math.sqrt(s / r.length)
   }
   height() {
+    const p = this.fragments?.p ?? this.p
     let y = 0
-    for (let i = 1; i < this.p.length; i += 3) y = Math.max(y, this.p[i])
+    for (let i = 1; i < p.length; i += 3) y = Math.max(y, p[i])
     return y * 100
   }
 }

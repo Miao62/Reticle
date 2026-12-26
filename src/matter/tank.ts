@@ -1,3 +1,5 @@
+import { SteelBall } from './impact.ts'
+
 // Two-dimensional position-based liquid. Internal distances use the
 // nominal 1 cm particle spacing, velocities use cm/s, time uses seconds.
 export const TW = 84,
@@ -18,6 +20,7 @@ export const restDensity = (() => {
 })()
 const column = () => new Float32Array(cap)
 export class Tank {
+  readonly ball = new SteelBall('tank')
   count = 0
   time = 0
   fill = 40
@@ -49,6 +52,7 @@ export class Tank {
     this.reset()
   }
   reset(dam = false) {
+    this.ball.clear()
     this.time = this.swing = this.swingTime = 0
     this.release()
     this.vx.fill(0)
@@ -59,6 +63,51 @@ export class Tank {
       this.x[i] = 0.5 + (i % columns)
       this.y[i] = 0.5 + Math.floor(i / columns)
     }
+  }
+  prepare(level: number) {
+    const b = this.ball
+    b.prepare(level, 0, 0)
+    b.y = TH * 0.01 - b.r - 0.004
+    this.aim(b.aimX)
+  }
+  aim(x: number) {
+    const b = this.ball
+    const margin = b.r + 0.006,
+      bound = TW * 0.005 - margin
+    x = clamp(x, -bound, bound)
+    // A raised dam can occupy the space under the lid. Place the
+    // cradle at the closest clear opening instead of spawning in water.
+    const open = (u: number) => {
+      if (Math.abs(u) > bound) return false
+      for (let i = 0; i < this.count; i++) {
+        if (this.y[i] < 100 * (b.y - margin)) continue
+        const dx = (this.x[i] - TW * 0.5) * 0.01 - u,
+          dy = this.y[i] * 0.01 - b.y
+        if (dx * dx + dy * dy < margin * margin) return false
+      }
+      return true
+    }
+    if (!open(x)) {
+      for (let j = 1; j < 2 * TW; j++) {
+        if (open(x + j * 0.005)) {
+          x += j * 0.005
+          break
+        }
+        if (open(x - j * 0.005)) {
+          x -= j * 0.005
+          break
+        }
+      }
+    }
+    b.aim(x, 0)
+    this.target()
+  }
+  private target() {
+    const b = this.ball
+    b.targetY = 0
+    for (let i = 0; i < this.count; i++)
+      if (Math.abs(this.x[i] - TW / 2 - b.x * 100) <= b.r * 100)
+        b.targetY = Math.max(b.targetY, Math.min(b.y - b.r, (this.y[i] + 0.46) * 0.01))
   }
   shake() {
     this.swing = 1.6
@@ -101,8 +150,17 @@ export class Tank {
     }
     this.pairs = n
   }
+  // Project contact pairs in the same sweeps as pressure. A particle
+  // represents 1 cm² of an effective slab one ball diameter thick.
+  // Split displacement by inverse mass so pressure also slows the sphere.
   private constrain() {
-    const { count, nextX: X, nextY: Y, paddle: p } = this
+    const { count, nextX: X, nextY: Y, paddle: p, ball: b } = this
+    const ball = b.active,
+      radius = b.r * 100 + 0.46
+    const waterMass = 0.2 * b.r,
+      share = waterMass / (waterMass + b.mass)
+    let bx = b.x * 100 + TW / 2,
+      by = b.y * 100
     for (let i = 0; i < count; i++) {
       let x = X[i],
         y = Y[i]
@@ -117,8 +175,67 @@ export class Tank {
           y += a * (dy * (f - 1) + 0.0005)
         }
       }
+      if (ball) {
+        const a = x - bx,
+          c = y - by,
+          d2 = a * a + c * c
+        if (d2 < radius * radius) {
+          if (!b.hit) b.touch((y + 0.46) * 0.01)
+          const d = Math.sqrt(d2)
+          const push = radius - d,
+            inv = 1 / Math.max(1e-7, d)
+          const sx = push * (d < 1e-7 ? 1 : a * inv),
+            sy = push * c * inv
+          x += sx * (1 - share)
+          y += sy * (1 - share)
+          bx -= sx * share
+          by -= sy * share
+          // Squeeze a trapped floor particle sideways instead of leaving
+          // an impossible normal constraint under a resting sphere.
+          if (y < 0.46 && by < radius + 0.46) {
+            y = 0.46
+            const free = Math.sqrt(Math.max(0, radius * radius - (by - y) ** 2))
+            const sign = bx < 0.46 + free ? 1 : bx > TW - 0.46 - free ? -1 : a < 0 ? -1 : 1
+            x = bx + free * sign
+          }
+        }
+      }
       X[i] = clamp(x, 0.46, TW - 0.46)
       Y[i] = clamp(y, 0.46, TH - 0.46)
+    }
+    if (ball) {
+      b.x = clamp((bx - TW / 2) * 0.01, b.r - TW * 0.005, TW * 0.005 - b.r)
+      b.y = clamp(by * 0.01, b.r, TH * 0.01 - b.r)
+    }
+  }
+  // The last pressure sweep can move the ball slightly after an earlier
+  // particle has been handled. Enforce the final disk/box intersection
+  // against its settled position, including at the four rail corners.
+  private clearBall() {
+    const { ball: b, nextX: X, nextY: Y } = this
+    const bx = b.x * 100 + TW * 0.5,
+      by = b.y * 100,
+      r = b.r * 100 + 0.46
+    for (let i = 0; i < this.count; i++) {
+      const dx = X[i] - bx,
+        dy = Y[i] - by,
+        d2 = dx * dx + dy * dy
+      if (d2 >= r * r) continue
+      const scale = r / Math.sqrt(d2 + 1e-14)
+      let x = bx + dx * scale,
+        y = by + dy * scale
+      if (x < 0.46 || x > TW - 0.46 || d2 < 1e-10) {
+        x = clamp(x, 0.46, TW - 0.46)
+        const t = Math.sqrt(Math.max(0, r * r - (x - bx) ** 2))
+        y = by + t * (by - t < 0.46 ? 1 : by + t > TH - 0.46 ? -1 : dy < 0 ? -1 : 1)
+      }
+      if (y < 0.46 || y > TH - 0.46) {
+        y = clamp(y, 0.46, TH - 0.46)
+        const t = Math.sqrt(Math.max(0, r * r - (y - by) ** 2))
+        x = bx + t * (bx - t < 0.46 ? 1 : bx + t > TW - 0.46 ? -1 : dx < 0 ? -1 : 1)
+      }
+      X[i] = x
+      Y[i] = y
     }
   }
   private relax() {
@@ -193,6 +310,18 @@ export class Tank {
       (this.rocking ? 467 * Math.cos(this.swingTime * 5.2) : 0) +
       (this.swing > 0 ? (765 * Math.sin(7.854 * this.swing) * this.swing) / 1.6 : 0)
     this.swingTime += dt
+    const b = this.ball,
+      oldX = b.x,
+      oldY = b.y
+    if (b.active) {
+      b.vx += acceleration * dt * 0.01
+      b.advance(dt, this.gravity)
+      b.x = clamp(b.x, b.r - TW * 0.005, TW * 0.005 - b.r)
+      if (b.y < b.r) {
+        if (!b.hit) b.land()
+        b.y = b.r
+      }
+    }
     for (let i = 0; i < count; i++) {
       X[i] = x[i] + (vx[i] + acceleration * dt) * dt
       Y[i] = y[i] + (vy[i] - this.gravity * 100 * dt) * dt
@@ -202,6 +331,7 @@ export class Tank {
     this.relax()
     this.relax()
     this.relax()
+    if (b.active) this.clearBall()
     for (let i = 0; i < count; i++) {
       const ux = (X[i] - x[i]) / dt,
         uy = (Y[i] - y[i]) / dt
@@ -211,6 +341,17 @@ export class Tank {
       y[i] = Y[i]
       dx[i] = dy[i] = 0
     }
+    if (b.active) {
+      const contact = b.y <= b.r + 0.0001,
+        slide = contact ? 0.934 : 0.9998
+      b.vx = clamp((b.x - oldX) / dt, -3.5, 3.5) * slide
+      b.vy = contact ? Math.max(0, -b.vy * 0.085) : clamp((b.y - oldY) / dt - 0.5 * this.gravity * dt, -5, 3)
+      if (b.hit) {
+        const drag = Math.exp(-dt * (0.31 + this.viscosity * 0.014) * b.speed)
+        b.vx *= drag
+        b.vy *= drag
+      }
+    } else if (b.aiming) this.target()
     const amount = (0.07 + (0.76 * this.viscosity) / 100) / restDensity
     for (let k = 0; k < this.pairs; k++) {
       const i = this.pairI[k],

@@ -10,12 +10,16 @@ import type { AirView, Obstacle } from './air'
 import { MatterStage } from './stage'
 import { layout, settings, pic, titles } from './panel'
 import { Meter } from './meter'
+import { RADIUS } from './collisions'
+import type { Pattern } from './collisions'
+import { metalName } from './impact'
+import type { Metal } from './impact'
 import './matter.css'
 
 type Drag = {
   moved?: boolean
   id: number
-  kind: 'orbit' | 'water' | 'tank' | 'gel' | 'solid' | 'air'
+  kind: 'orbit' | 'water' | 'tank' | 'gel' | 'solid' | 'air' | 'orb' | 'aim'
   x: number
   y: number
   dx: number
@@ -104,6 +108,7 @@ export class MatterWorkspace {
     this.screen.focus({ preventScroll: true })
     this.sync()
     this.resize()
+    this.stage.warm()
   }
   close(to?: 'bench') {
     this.finish()
@@ -193,13 +198,17 @@ export class MatterWorkspace {
     } else if (kind === 'gel') value = `表面高度 ${point.y.toFixed(2)} cm`
     else if (kind === 'tank') value = `标高 ${z.toFixed(1)} cm`
     else if (kind === 'solid') value = '拖动障碍物'
-    else {
+    else if (kind === 'aim') value = '拖动调整落点'
+    else if (kind === 'orb') {
+      const b = sim.collision.balls[u]
+      value = metalName[b.metal] + '球　' + b.mass.toFixed(2) + ' kg · ' + b.speed.toFixed(2) + ' m/s'
+    } else {
       const [a, b] = sim.air.at(u, z)
       value = `流速 ${Math.hypot(a, b).toFixed(2)} m/s`
     }
     probe.textContent = value
     probe.hidden = false
-    probe.style.left = clamp(x + 14, 4, Math.max(4, this.bounds.width - 144)) + 'px'
+    probe.style.left = clamp(x + 14, 4, Math.max(4, this.bounds.width - (kind === 'orb' ? 224 : 144))) + 'px'
     probe.style.top = (y < 44 ? y + 15 : y - 38) + 'px'
   }
   private notify(message: string) {
@@ -229,10 +238,16 @@ export class MatterWorkspace {
   }
   private controls() {
     this.el('.ml-params').innerHTML = settings(this.sim)
+    this.ballControls()
     const { mode, air } = this.sim
     const key = this.el('.ml-key')
     key.hidden = mode !== 'air' || air.view === 'smoke'
     key.innerHTML = air.view === 'speed' ? '0 <i></i> ≥ 1.92 m/s' : '逆时针 <i class="curl"></i> 顺时针'
+  }
+  private ballControls() {
+    const b = this.sim.ball
+    const recall = this.root.querySelector<HTMLButtonElement>('[data-ml="recall"]')
+    if (b && recall) recall.disabled = !b.visible
   }
   private sync() {
     const { sim } = this,
@@ -288,6 +303,18 @@ export class MatterWorkspace {
       this.transport()
     } else if (pick && val) {
       if (pick === 'basin') return this.switch(val as Medium)
+      if (pick === 'level') {
+        this.finish()
+        sim.prepare(Number(val))
+        this.hideProbe()
+      }
+      if (pick === 'pattern' || pick === 'metal') {
+        this.finish()
+        if (pick === 'pattern') sim.collision.arrange(val as Pattern)
+        else sim.collision.setMaterial(val as Metal)
+        sim.trace.reset()
+      }
+      if (pick === 'tool') sim.collision.sling = val === 'sling'
       if (pick === 'source') water.source = val as Feed
       if (pick === 'shape') {
         air.shape = val as Obstacle
@@ -302,6 +329,39 @@ export class MatterWorkspace {
     const { sim } = this,
       { water, air, gel } = sim
     switch (id) {
+      case 'fire':
+        if (sim.mode === 'air') return
+        this.finish()
+        this.hideProbe()
+        sim.launch()
+        this.last = 0
+        this.ballControls()
+        if (sim.paused) this.notify('已就绪，按空格继续或按句点单步')
+        break
+      case 'slow':
+        sim.slow = !sim.slow
+        this.controls()
+        break
+      case 'recall':
+        this.finish()
+        sim.recall()
+        this.ballControls()
+        break
+      case 'restore':
+        this.finish()
+        sim.restoreGel()
+        this.controls()
+        break
+      case 'arrange':
+        this.finish()
+        sim.collision.restore()
+        sim.trace.reset()
+        break
+      case 'arrows':
+      case 'trails':
+        sim.collision[id] = !sim.collision[id]
+        this.controls()
+        break
       case 'back':
         return this.close()
       case 'bench':
@@ -358,6 +418,7 @@ export class MatterWorkspace {
       case 'push':
       case 'toss':
         gel[id]()
+        this.ballControls()
         if (sim.paused) this.notify('已施力，单步或继续观察')
         break
       case 'shake':
@@ -422,6 +483,7 @@ export class MatterWorkspace {
     body[dial] = raw / Number(factor)
     if (dial === 'fill') {
       this.sim.tank.reset()
+      this.ballControls()
       this.sim.trace.reset()
       this.el('#ml-count').textContent = this.sim.tank.count + ' 粒子'
     }
@@ -461,6 +523,17 @@ export class MatterWorkspace {
     this.hideProbe()
     this.screen.setPointerCapture(d.id)
     this.screen.dataset.drag = d.kind
+    if (q?.kind === 'orb') {
+      this.sim.collision.grab(q.u, q.point.x / 100, q.point.z / 100)
+      this.sim.trace.reset()
+    }
+    if (q?.kind === 'aim') {
+      const b = this.sim.ball!
+      if (q.u) {
+        d.dx = b.x - q.point.x * 0.01
+        d.dy = b.z - q.point.z * 0.01
+      } else this.sim.bed?.aim(q.point.x * 0.01, q.point.z * 0.01)
+    }
     if (q?.kind === 'tank') this.sim.tank.grab(q.u, q.z)
     if (q?.kind === 'water') water.drop(q.u, q.z)
     if (q?.kind === 'air') {
@@ -487,7 +560,11 @@ export class MatterWorkspace {
         this.readProbe(x, y, point)
       }
       this.screen.style.cursor =
-        hit === 'solid' ? 'move' : hit === 'water' || hit === 'air' || hit === 'tank' ? 'crosshair' : 'grab'
+        hit === 'solid' || hit === 'aim'
+          ? 'move'
+          : hit === 'water' || hit === 'air' || hit === 'tank'
+            ? 'crosshair'
+            : 'grab'
       return
     }
     if (e.pointerId !== d.id) return
@@ -502,6 +579,12 @@ export class MatterWorkspace {
         view.pitch = clamp(view.pitch + dy * 0.3, 0, 33)
       } else view.pitch = clamp(view.pitch + dy * 0.3, 9, 89.99)
       this.angles()
+    } else if (d.kind === 'aim') {
+      const p = this.stage.plane(x, y, this.sim.ball!.targetY * 100)
+      if (p) this.sim.bed?.aim(p.x * 0.01 + d.dx, p.z * 0.01 + d.dy)
+    } else if (d.kind === 'orb') {
+      const p = this.stage.plane(x, y, RADIUS * 100)
+      if (p) this.sim.collision.dragTo(p.x * 0.01, p.z * 0.01)
     } else if (d.kind === 'tank') {
       const p = this.stage.plane(x, y)
       if (p) this.sim.tank.drag(p.x + 42, p.y + 23)
@@ -544,6 +627,12 @@ export class MatterWorkspace {
   }
   private finish = (e?: Event) => {
     if (!this.drag || (e instanceof PointerEvent && e.pointerId !== this.drag.id)) return
+    if (this.drag.kind === 'orb') {
+      this.sim.collision.release(e?.type !== 'pointerup')
+      this.sim.trace.reset()
+      this.last = 0
+      this.invalidate()
+    }
     if (this.drag.kind === 'solid') {
       this.sim.air.configure()
       this.invalidate()
@@ -576,11 +665,12 @@ export class MatterWorkspace {
       return
     }
     if (e.code === 'Space' && (e.target as HTMLElement).matches('button:focus-visible')) return
-    if (/^Digit[123]$/.test(e.code)) {
+    if (/^Digit[1234]$/.test(e.code)) {
       e.preventDefault()
       return this.switch(e.code === 'Digit1' ? this.waterMode : media[Number(e.code.slice(-1)) - 1])
     }
     const name: Record<string, string> = {
+      KeyF: 'fire',
       KeyP: 'probe',
       KeyI: 'clean',
       KeyR: 'home',

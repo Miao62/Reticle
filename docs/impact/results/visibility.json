@@ -1,0 +1,47 @@
+{
+  "matter": {
+    "events": [
+      {
+        "hidden": true,
+        "trusted": true,
+        "frames": 8,
+        "time": 0.21666666666666692
+      },
+      {
+        "hidden": false,
+        "trusted": true,
+        "frames": 8,
+        "time": 0.21666666666666692
+      }
+    ],
+    "frames": 37,
+    "time": 0.6833333333333321
+  },
+  "gallery": {
+    "start": {
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "visibility": "visible"
+    },
+    "away": "hidden",
+    "probe": {
+      "changes": [
+        {
+          "time": 14416.5,
+          "hidden": true,
+          "frames": 32,
+          "revision": 340,
+          "realEvent": true
+        },
+        {
+          "time": 15116.900000002235,
+          "hidden": false,
+          "frames": 32,
+          "revision": 340,
+          "realEvent": true
+        }
+      ],
+      "frames": 84,
+      "hiddenFrames": 0
+    }
+  }
+}

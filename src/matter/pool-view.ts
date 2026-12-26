@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Rig, cards, flatVertex, mount, block } from './hardware'
 import { Pool, W, H, DX, baffleColumn, slits } from './water'
+import { ProjectileView, polish } from './metal'
 
 const surfaceVertex = `
 uniform highp sampler2D heights;
@@ -42,7 +43,9 @@ varying vec3 P,N;
 uniform sampler2D poolLight;
 uniform float depth;
 uniform bool grid;
+uniform vec4 striker;
 ${cards}
+${polish}
 void main(){
   vec3 v=normalize(cameraPosition-P);
   vec2 inset=vec2(60.,40.)-abs(P.xz);
@@ -79,6 +82,24 @@ void main(){
   float a=max(.0,dot(n,v));
   float fresnel=.0203+.9797*pow(1.-a,5.);
   vec3 reflection=studio(r);
+  if(striker.w>0.) {
+    float width=striker.w+max(0.,striker.y)*.31;
+    float shade=exp(-sq(length(P.xz-striker.xz)/width));
+    inside*=1.-.68*shade*exp(-.06*max(0.,striker.y));
+    float through=sphereEntry(P,d,striker);
+    if(through>0. && through<=dist+.08){
+      vec3 nn=normalize(P+d*through-striker.xyz);
+      inside=chromeLight(-d,nn,0.,bed)*exp(-vec3(.27,.115,.056)*through)+vec3(.002,.041,.062);
+    }
+    float mirrored=sphereEntry(P,r,striker);
+    if(mirrored>0.) {
+      vec3 nn=normalize(P+r*mirrored-striker.xyz);
+      reflection=chromeLight(-r,nn,0.,bed);
+      fresnel=max(fresnel,.31);
+    }
+    float rimR=sqrt(max(0.,sq(striker.w)-sq(P.y-striker.y)));
+    if(rimR>.01)inside+=vec3(.44,.76,.86)*exp(-sq((length(P.xz-striker.xz)-rimR)/.19));
+  }
   // A broad ceiling scrim with narrow bright edges.
   float s=dot(r,normalize(vec3(.15,.92,.33)));
   reflection+=vec3(.32,.41,.47)*exp(-sq((s-.47)/.38));
@@ -99,6 +120,7 @@ export class PoolView {
   private target = new T.WebGLRenderTarget(768, 512, { depthBuffer: false, type: T.HalfFloatType })
   private projector: T.Mesh
   private rain: T.InstancedMesh
+  private projectile: ProjectileView
   private bead = new T.Object3D()
   private plate: T.Group
   private barriers = new T.Group()
@@ -113,6 +135,7 @@ export class PoolView {
     const { rig } = this
     this.field = new T.DataTexture(pool.h, W, H, T.RedFormat, T.FloatType)
     this.uniforms = {
+      striker: { value: new T.Vector4() },
       depth: { value: pool.depth / 10 },
       heights: { value: this.field },
       poolLight: { value: this.target.texture },
@@ -143,6 +166,7 @@ export class PoolView {
     this.projector.frustumCulled = false
     // Falling exciters: 0.15 s of free fall. The display radius is
     // deliberately legible at the scale of a metre-wide basin.
+    this.projectile = new ProjectileView(rig.scene, pool.ball)
     this.rain = new T.InstancedMesh(
       new T.SphereGeometry(1, 24, 18),
       new T.ShaderMaterial({
@@ -165,7 +189,7 @@ export class PoolView {
           gl_FragColor=vec4(c,1.);
         }`
       }),
-      6
+      104
     )
     this.rain.frustumCulled = false
     rig.scene.add(this.rain)
@@ -236,6 +260,32 @@ export class PoolView {
       this.bead.scale.set(radius, radius * (1 + d.t * 1.75), radius)
       this.bead.updateMatrix()
       this.rain.setMatrixAt(this.rain.count++, this.bead.matrix)
+    }
+    const b = this.pool.ball
+    this.projectile.update(this.uniforms.striker.value)
+    // Decorative ballistic spray. The height-field solver only measures
+    // the wave itself, never these secondary droplets.
+    if (b.hit && b.sinceHit < 0.6) {
+      const n = 18 + 24 * b.level,
+        speed = Math.min(3, b.entry)
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.39996,
+          h = ((i * 73) % 89) / 89,
+          j = ((i * 37) % 61) / 61
+        const t = b.sinceHit - 0.023 * j
+        if (t <= 0) continue
+        const y = b.hitY + (speed * (0.19 + 0.44 * h) - 4.905 * t) * t
+        if (y <= 0) continue
+        const radius = 100 * (b.r + speed * (0.13 + 0.25 * j) * t)
+        const x = b.hitX * 100 + Math.cos(a) * radius,
+          z = b.hitZ * 100 + Math.sin(a) * radius
+        if (Math.abs(x) > 59.8 || Math.abs(z) > 39.8) continue
+        const size = (0.12 + 0.31 * (1 - j) ** 2) * Math.min(1, y * 135)
+        this.bead.position.set(x, y * 100, z)
+        this.bead.scale.set(size, size * (1 + 0.47 * Math.abs(speed * h - 9.81 * t)), size)
+        this.bead.updateMatrix()
+        this.rain.setMatrixAt(this.rain.count++, this.bead.matrix)
+      }
     }
     this.rain.instanceMatrix.needsUpdate = true
     this.field.needsUpdate = true

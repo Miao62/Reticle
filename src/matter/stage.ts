@@ -7,6 +7,9 @@ import { TankView } from './tank-view'
 import { PoolView } from './pool-view'
 import { Tunnel } from './tunnel'
 import { GelView } from './gel-view'
+import { CollisionView } from './collision-view'
+import { RADIUS } from './collisions'
+import { FragmentSkin } from './fragment-skin'
 
 const composite = `
 varying vec2 coord;
@@ -33,6 +36,11 @@ export class MatterStage {
   private basin?: TankView
   private tunnel?: Tunnel
   private soft?: GelView
+  private solid?: CollisionView
+  private pieces = new FragmentSkin()
+  private warmHandle = 0
+  private prepared = false
+  private previewCompiled = false
   private camera = new T.PerspectiveCamera(25, 1, 0.2, 8500)
   private raycaster = new T.Raycaster()
   private eye = new T.Camera()
@@ -63,6 +71,20 @@ export class MatterStage {
     this.quad.frustumCulled = false
     this.quad.material.uniforms.image.value = this.target.texture
   }
+  warm() {
+    if (this.warmHandle || this.prepared || !window.requestIdleCallback) return
+    this.warmHandle = window.requestIdleCallback(
+      (deadline) => {
+        this.warmHandle = 0
+        if (deadline.timeRemaining() > 2.5 || deadline.didTimeout) {
+          const until = performance.now() + Math.min(3, deadline.timeRemaining() * 0.6)
+          this.prepared = this.pieces.prepare(this.sim.gel.partition, until)
+        }
+        if (!this.prepared) this.warm()
+      },
+      { timeout: 160 }
+    )
+  }
   private pose(w: number, h: number) {
     this.size.set(w, h)
     const { view, mode } = this.sim,
@@ -81,16 +103,26 @@ export class MatterStage {
       offsetX = 0
     this.aim.set(0, 0, 0)
     if (mode === 'gel') {
-      const side = Math.max(22.4 / Math.max(0.75, padding), 21 / camera.aspect)
+      const ball = this.sim.gel.ball
+      const visible = ball.visible
+      const t = visible && ball.hit ? Math.min(1, Math.max(0, (ball.sinceHit - 0.024) / 0.29)) : 0
+      const focus = visible ? 1 - t * t * (3 - 2 * t) : 0
+      const scattered = this.sim.gel.broken
+      const span = scattered ? 27.6 : 22.4
+      const side = Math.max(
+        (span + (28.5 - span) * focus) / Math.max(0.75, padding),
+        (scattered ? 34 : 21) / camera.aspect
+      )
       distance = side / (2 * tan)
-      this.aim.set(0, 5.65, 0)
+      const base = scattered ? 3.63 : 5.65
+      this.aim.set(0, base + (10.03 - base) * focus, 0)
     } else {
-      const width = mode === 'tank' ? 95 : mode === 'water' ? 130 : 178,
-        depth = mode === 'tank' ? 20 : 92
+      const width = mode === 'tank' ? 95 : mode === 'water' ? 130 : mode === 'collision' ? 82 : 178,
+        depth = mode === 'tank' ? 20 : mode === 'collision' ? 51 : 92
       const pts: T.Vector3[] = []
       for (const a of [-1, 1])
         for (const b of [-1, 1])
-          for (const y of mode === 'tank' ? [-29, 24.2] : [-7.6, 1]) {
+          for (const y of mode === 'tank' ? [-29, 24.2] : mode === 'collision' ? [-4.3, 4.1] : [-7.6, 1]) {
             const p = new V((a * width) / 2, y, (b * depth) / 2 + 1)
             pts.push(p)
             distance = Math.max(
@@ -135,6 +167,30 @@ export class MatterStage {
   pick(x: number, y: number) {
     const rc = this.raycaster
     rc.setFromCamera(new T.Vector2((2 * x) / this.size.x - 1, 1 - (2 * y) / this.size.y), this.camera)
+    if (this.sim.mode === 'collision') {
+      const i = this.solid?.hit(rc) ?? -1
+      const point = rc.ray.intersectPlane(new T.Plane(new V(0, 1, 0), -100 * RADIUS), new V())
+      if (i >= 0 && point) return { kind: 'orb', point, u: i, z: 0 } as const
+      return null
+    }
+    const ball = this.sim.ball
+    if (ball?.aiming) {
+      const above = this.sim.mode === 'tank' ? new V(0, 0, 1) : new V(0, 1, 0)
+      const shift = this.sim.mode === 'tank' ? 0 : ball.targetY * 100
+      const onPlane = rc.ray.intersectPlane(new T.Plane(above, -shift), new V())
+      const center = new V(ball.x * 100, ball.y * 100 - (this.sim.mode === 'tank' ? 23 : 0), ball.z * 100)
+      const sphere = rc.ray.intersectsSphere(new T.Sphere(center, ball.r * 115))
+      const span = this.sim.mode === 'water' ? 60 : this.sim.mode === 'tank' ? 42 : 9
+      if (
+        onPlane &&
+        (sphere ||
+          (Math.abs(onPlane.x) <= span &&
+            (this.sim.mode === 'tank'
+              ? Math.abs(onPlane.y) <= 23
+              : Math.abs(onPlane.z) <= (span === 60 ? 40 : 9))))
+      )
+        return { kind: 'aim', point: onPlane, u: sphere ? 1 : 0, z: 0 } as const
+    }
     if (this.sim.mode === 'tank') {
       const point = rc.ray.intersectPlane(new T.Plane(new V(0, 0, 1), -4), new V())
       if (point && Math.abs(point.x) <= 42 && Math.abs(point.y) <= 23)
@@ -155,10 +211,13 @@ export class MatterStage {
     }
     return null
   }
-  plane(x: number, y: number) {
+  plane(x: number, y: number, height = 0) {
     const rc = this.raycaster
     rc.setFromCamera(new T.Vector2((2 * x) / this.size.x - 1, 1 - (2 * y) / this.size.y), this.camera)
-    const plane = this.sim.mode === 'tank' ? new T.Plane(new V(0, 0, 1), -4) : new T.Plane(new V(0, 1, 0), 0)
+    const plane =
+      this.sim.mode === 'tank'
+        ? new T.Plane(new V(0, 0, 1), this.sim.ball?.aiming ? 0 : -4)
+        : new T.Plane(new V(0, 1, 0), -height)
     return rc.ray.intersectPlane(plane, new V())
   }
   pull(point: T.Vector3, dx: number, dy: number) {
@@ -196,13 +255,24 @@ export class MatterStage {
         this.tunnel ??= new Tunnel(viewer.environment, sim.air, sim.ink, viewer.info.eco)
         this.tunnel.update(r)
         scene = this.tunnel.rig.scene
+      } else if (sim.mode === 'collision') {
+        this.solid ??= new CollisionView(viewer.environment, sim.collision)
+        this.solid.update()
+        scene = this.solid.rig.scene
       } else {
-        this.soft ??= new GelView(viewer.environment, sim.gel)
+        this.soft ??= new GelView(viewer.environment, sim.gel, this.pieces)
         this.soft.update(r, camera, w, h)
         scene = this.soft.rig.scene
       }
       r.setRenderTarget(target)
       r.render(scene, camera)
+      // These scenes share the hidden steel ball and placement guides.
+      // Compile their programs once, with the active HDR target, so choosing
+      // the first impact level doesn't block while the driver links them.
+      if (!this.previewCompiled && (sim.mode === 'water' || sim.mode === 'gel')) {
+        r.compile(scene, camera)
+        this.previewCompiled = true
+      }
       r.setRenderTarget(null)
       r.setViewport(x, y, w, h)
       r.setScissor(x, y, w, h)
@@ -217,7 +287,9 @@ export class MatterStage {
             ? 840 * 460 * 8
             : sim.mode === 'gel'
               ? pixels * 12
-              : (this.tunnel?.dye.bytes ?? 0)
+              : sim.mode === 'air'
+                ? (this.tunnel?.dye.bytes ?? 0)
+                : 0
       this.metrics = {
         calls: r.info.render.calls,
         triangles: r.info.render.triangles,
@@ -241,6 +313,8 @@ export class MatterStage {
     this.tunnel?.dye.suspend()
   }
   suspend() {
+    if (this.warmHandle) window.cancelIdleCallback(this.warmHandle)
+    this.warmHandle = 0
     this.releasePasses()
     this.target.dispose()
   }
@@ -248,8 +322,10 @@ export class MatterStage {
     this.suspend()
     this.basin?.dispose()
     this.soft?.dispose()
+    if (!this.soft) this.pieces.geometry.dispose()
     this.pool?.dispose()
     this.tunnel?.dispose()
+    this.solid?.dispose()
     this.quad.geometry.dispose()
     this.quad.material.dispose()
   }

@@ -8,15 +8,22 @@ import { pathToFileURL } from 'node:url'
 import { browserOptions } from './browser.mjs'
 
 const dest = 'artifacts/matter'
+const impact = process.argv.includes('--impact')
+const video = dest + (impact ? '/Reticle-Impact.mp4' : '/Reticle-Matter.mp4')
+const strikes = ['ripple', 'splash', 'indent', 'break', 'glance', 'rack']
+const segment = 120
 mkdirSync(dest, { recursive: true })
 // Reuse only the solver frames above the playback controls for the README.
 if (process.argv.includes('--grid')) {
-  const starts = [0, 165, 348, 565]
+  const starts = impact ? [0, 1, 3, 5].map((i) => i * segment) : [0, 165, 348, 565]
+  const length = impact ? segment : 165
   const filter = [
-    '[0:v]crop=1184:646:16:208,scale=526:-2:flags=lanczos,setsar=1,split=4[a][b][c][d]',
+    '[0:v]crop=1184:646:16:' +
+      (impact ? 232 : 208) +
+      ',scale=526:-2:flags=lanczos,setsar=1,split=4[a][b][c][d]',
     ...starts.map(
       (f, i) =>
-        `[${'abcd'[i]}]trim=start_frame=${f}:end_frame=${f + 165},setpts=PTS-STARTPTS,fps=18[${'uvwx'[i]}]`
+        `[${'abcd'[i]}]trim=start_frame=${f}:end_frame=${f + length},setpts=PTS-STARTPTS,fps=${impact ? 24 : 18}[${'uvwx'[i]}]`
     ),
     '[u][v][w][x]xstack=inputs=4:layout=0_0|w0+4_0|0_h0+4|w0+4_h0+4:fill=0x161f2c:shortest=1[out]'
   ].join(';')
@@ -30,7 +37,7 @@ if (process.argv.includes('--grid')) {
       '-threads',
       '3',
       '-i',
-      dest + '/Reticle-Matter.mp4',
+      video,
       '-filter_complex',
       filter,
       '-map',
@@ -44,7 +51,7 @@ if (process.argv.includes('--grid')) {
       '82',
       '-loop',
       '0',
-      dest + '/motion.webp'
+      dest + (impact ? '/impact.webp' : '/motion.webp')
     ],
     { windowsHide: true, stdio: 'inherit' }
   )
@@ -89,8 +96,8 @@ const enc = spawn(
     '-movflags',
     '+faststart',
     '-metadata',
-    'title=Reticle · Matter Lab',
-    dest + '/Reticle-Matter.mp4'
+    impact ? 'title=Reticle · Steel ball impact and collisions' : 'title=Reticle · Matter Lab',
+    video
   ],
   { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true }
 )
@@ -110,8 +117,8 @@ try {
   await p.locator('[data-go=matter]').click()
   await p.waitForFunction(() => window.museumApp.matter.stage.frames > 1)
   await p.mouse.move(8, 8)
-  // Replace only wall-clock scheduling, keeping all real fixed steps. At
-  // 30 fps there are exactly two 1/60 s simulation ticks per captured frame.
+  // At 30 fps the base demo advances twice per frame. For impacts, the
+  // workspace clock applies its normal slow motion to each 1/30 s interval.
   await p.evaluate(() => {
     const a = window.museumApp.matter
     a.stop()
@@ -119,12 +126,14 @@ try {
     a.sim.reset()
     a.sync()
   })
-  const frames = [
-    ['water', 165],
-    ['tank', 177],
-    ['air', 216],
-    ['gel', 195]
-  ]
+  const frames = impact
+    ? strikes.map((s) => [s, segment])
+    : [
+        ['water', 165],
+        ['tank', 177],
+        ['air', 216],
+        ['gel', 195]
+      ]
   for (const [scene, count] of frames) {
     for (let f = 0; f < count; f++) {
       if (failure) throw failure
@@ -162,7 +171,7 @@ try {
         if (f === 134) await p.mouse.up()
       }
       const errors = await p.evaluate(
-        ({ scene, f }) => {
+        ({ scene, f, impact }) => {
           const app = window.museumApp,
             a = app.matter,
             s = a.sim
@@ -170,6 +179,54 @@ try {
           const btn = (id) => tap('[data-ml="' + id + '"]')
           const choose = (id) => tap('[data-val="' + id + '"]')
           const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)))
+          if (impact) {
+            const gel = scene === 'break' || scene === 'indent'
+            const table = scene === 'glance' || scene === 'rack'
+            if (f === 0) {
+              if (scene === 'splash') choose('tank')
+              else if (gel) tap('[data-medium=gel]')
+              else if (table) tap('[data-medium=collision]')
+              btn('reset')
+              if (scene === 'ripple') {
+                btn('still')
+                s.view.zoom = 1.075
+              }
+              if (gel) {
+                btn('restore')
+                for (let j = 0; j < 40; j++) s.step()
+              }
+              if (table) {
+                choose(scene)
+                if (scene === 'glance') btn('overhead')
+              } else {
+                tap('#matterLab [data-pick=level][data-val="' + (scene === 'indent' ? 2 : 3) + '"]')
+                if (scene === 'splash') {
+                  s.view.zoom = 0.955
+                  s.tank.aim(-0.048)
+                }
+              }
+              a.bounds = a.screen.getBoundingClientRect()
+            }
+            if (f === 18) btn('fire')
+            if (scene === 'break') {
+              // Keep the suspended sphere and the engraved plate in the
+              // same crop, then move in as the fragments drop.
+              s.view.zoom = 0.785 + 0.175 * ease((f - 26) / 42)
+              s.view.yaw = 30 - 37 * ease((f - 23) / 94)
+            }
+            if (scene === 'rack') s.view.pitch = 42 + 20 * ease((f - 40) / 78)
+            s.advance(1 / 30)
+            a.stage.render(a.bounds)
+            a.meter.draw(s, true)
+            if (
+              f === 96 &&
+              ((scene === 'break' && !s.gel.broken) ||
+                (table && !s.collision.collisions) ||
+                (!table && !s.ball.hit))
+            )
+              throw Error('Expected an actual impact in ' + scene)
+            return app.viewer.errors
+          }
           if (f === 0 && scene !== 'water') {
             if (scene === 'tank') choose('tank')
             else tap('[data-medium="' + scene + '"]')
@@ -216,7 +273,7 @@ try {
           a.meter.draw(s, true)
           return app.viewer.errors
         },
-        { scene, f }
+        { scene, f, impact }
       )
       if (errors.length) throw Error(errors.join('\n'))
       const frame = await p.screenshot({ type: 'jpeg', quality: 95 })

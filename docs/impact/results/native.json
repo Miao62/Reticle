@@ -1,0 +1,206 @@
+{
+  "issues": [],
+  "machine": {
+    "width": 1427,
+    "height": 897,
+    "dpr": 2,
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "exhibits": 17,
+    "qa": "undefined"
+  },
+  "jsonExport": 787,
+  "jsonImport": true,
+  "custom": {
+    "formed": "实像 · 倒立 · 放大",
+    "objective": "bars",
+    "x": 950,
+    "m": -1.5,
+    "roundtrip": true
+  },
+  "fullscreen": true,
+  "png": [
+    2854,
+    1794
+  ],
+  "switching": true,
+  "matter": {
+    "waves": {
+      "time": 1.38,
+      "values": [
+        "1.47",
+        "0.56"
+      ]
+    },
+    "singleStep": 0.020000000000000018,
+    "slits": {
+      "time": 4.1,
+      "values": [
+        "1.53",
+        "0.56"
+      ]
+    },
+    "dam": {
+      "time": 0.45,
+      "values": [
+        "41.01",
+        "0.77"
+      ]
+    },
+    "paddle": {
+      "time": 2.5,
+      "values": [
+        "33.58",
+        "1.19"
+      ]
+    },
+    "particles": {
+      "time": 2.97,
+      "values": [
+        "30.68",
+        "0.78"
+      ]
+    },
+    "wind": {
+      "time": 3.65,
+      "values": [
+        "1.53",
+        "0.47"
+      ]
+    },
+    "tracer": {
+      "time": 4.92,
+      "values": [
+        "1.67",
+        "-0.10"
+      ]
+    },
+    "curl": {
+      "time": 5.82,
+      "values": [
+        "1.21",
+        "0.57"
+      ]
+    },
+    "wing": {
+      "time": 7.6,
+      "values": [
+        "1.52",
+        "0.44"
+      ]
+    },
+    "jelly": {
+      "time": 1.35,
+      "values": [
+        "2.5",
+        "9.61"
+      ]
+    },
+    "press": {
+      "time": 2.12,
+      "values": [
+        "21.9",
+        "7.00"
+      ]
+    },
+    "lift": {
+      "time": 3.78,
+      "values": [
+        "4.3",
+        "13.73"
+      ]
+    },
+    "lattice": {
+      "time": 5.3,
+      "values": [
+        "2.5",
+        "9.62"
+      ]
+    },
+    "saved": [
+      2854,
+      1794
+    ],
+    "arm": {
+      "time": 0,
+      "values": [
+        "0.0",
+        "10.00"
+      ],
+      "info": "落点定位 初速 2.62 m/s　·　破裂阈值 1.16 J"
+    },
+    "fracture": {
+      "time": 0.08,
+      "values": [
+        "1.1",
+        "11.06"
+      ],
+      "info": "碎裂 · 27 块 入射 2.91 m/s　·　2.72 J"
+    },
+    "pieces": {
+      "time": 0.27,
+      "values": [
+        "0.8",
+        "5.94"
+      ],
+      "info": "碎裂 · 27 块 入射 2.91 m/s　·　2.72 J"
+    },
+    "fragment-frame": {
+      "time": 0.27,
+      "values": [
+        "0.8",
+        "5.94"
+      ],
+      "info": "碎裂 · 27 块 入射 2.91 m/s　·　2.72 J"
+    },
+    "indent": {
+      "time": 0.1,
+      "values": [
+        "14.7",
+        "8.87"
+      ],
+      "info": "弹性撞击 入射 1.71 m/s　·　0.51 J"
+    },
+    "steel-wave": {
+      "time": 0.13,
+      "values": [
+        "6.67",
+        "0.56"
+      ],
+      "info": "钢球入水 入射 2.78 m/s　·　8.07 J"
+    },
+    "steel-tank": {
+      "time": 0.17,
+      "values": [
+        "26.01",
+        "0.52"
+      ],
+      "info": "钢球入水 入射 3.29 m/s　·　11.29 J"
+    },
+    "scatter": {
+      "time": 0.32,
+      "values": [
+        "0.86",
+        "6"
+      ],
+      "info": "最近碰撞 0.045 → 0.045 J　·　0.10 N·s"
+    },
+    "glance": {
+      "time": 0.32,
+      "values": [
+        "1.04",
+        "1"
+      ],
+      "info": "最近碰撞 1.178 → 1.119 J　·　1.50 N·s"
+    },
+    "chain": {
+      "time": 0.12,
+      "values": [
+        "1.39",
+        "5"
+      ],
+      "info": "最近碰撞 1.389 → 1.389 J　·　2.06 N·s"
+    }
+  },
+  "glError": 0
+}

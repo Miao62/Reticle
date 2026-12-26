@@ -107,6 +107,88 @@ export async function profileMatter(p, output, memory, stats) {
     console.log('Performance', key, JSON.stringify(output.scenes[key]))
     await cmd('pause')
   }
+  // Measure first selection through fracture, then a repeat shot with
+  // the existing geometry buffers, and the settled fragments.
+  const pick = (id) => p.locator('#matterLab [data-pick][data-val="' + id + '"]').click()
+  const watch = async (key, n) => {
+    await p.waitForFunction((min) => window.mlAudit.times.length >= min, n, { timeout: 45000 })
+    output.scenes[key] = await finish()
+    console.log('Impact', key, JSON.stringify(output.scenes[key]))
+  }
+  await cmd('restore')
+  await p.waitForTimeout(230)
+  await begin()
+  await pick('3')
+  await cmd('fire')
+  await watch('firstBreak', 120)
+  assert((await p.locator('.ml-report').innerText()).includes('碎裂'))
+  await memory('fragments')
+  await cmd('restore')
+  await pick('3')
+  await p.waitForTimeout(360)
+  await begin()
+  await cmd('fire')
+  await watch('repeatBreak', 120)
+  await begin()
+  await watch('settledPieces', 180)
+  await mode('water')
+  await wave()
+  await cmd('still')
+  await pick('3')
+  await p.waitForTimeout(380)
+  await begin()
+  await cmd('fire')
+  await watch('waveEntry', 120)
+  await tank()
+  await cmd('reset')
+  await pick('3')
+  await p.waitForTimeout(380)
+  await begin()
+  await cmd('fire')
+  await watch('tankEntry', 120)
+  await mode('collision')
+  await cmd('reset')
+  await p.waitForTimeout(910)
+  await memory('collision')
+  await begin()
+  await cmd('fire')
+  await watch('rack', 180)
+  assert(Number(await p.locator('.ml-output b').last().innerText()) > 0)
+  await cmd('overhead')
+  await pick('head')
+  await p.waitForTimeout(350)
+  // Locate the primary ball with the real hit test, independent of DPR.
+  let ux
+  for (let i = 0; i < 34; i++) {
+    const x = 0.11 + 0.01 * i
+    await move(x, 0.493)
+    await p.mouse.down()
+    if ((await p.locator('.ml-stage').getAttribute('data-drag')) === 'orb') {
+      ux = x
+      break
+    }
+    await p.mouse.up()
+  }
+  assert(ux !== undefined)
+  await begin()
+  for (let i = 0; i < 120; i++) {
+    const phase = (i * Math.PI) / 60
+    await move(ux + 0.07 * (1 - Math.cos(phase)), 0.493 + 0.08 * Math.sin(phase))
+  }
+  output.scenes.place = await finish()
+  await p.mouse.up()
+  assert(output.scenes.place.inputToSubmitMs.count > 25)
+  await cmd('pause')
+  await p.waitForTimeout(210)
+  await begin()
+  await p.waitForTimeout(820)
+  const idle = await p.evaluate(() => {
+    window.mlAudit.active = false
+    return window.mlAudit.times.length
+  })
+  assert.equal(idle, 0)
+  output.scenes.collisionPausedFrames = idle
+  await cmd('pause')
   await p.evaluate(() => window.undoAudit())
   await cmd('pause')
   for (let i = 0; i < 4; i++) {
@@ -118,6 +200,8 @@ export async function profileMatter(p, output, memory, stats) {
     await mode('air')
     await p.waitForTimeout(140)
     await mode('gel')
+    await p.waitForTimeout(140)
+    await mode('collision')
     await p.waitForTimeout(140)
   }
   await memory('pausedAfterFourCycles')

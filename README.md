@@ -6,8 +6,8 @@
 <p align="center"><em>An Optical Study of Matter</em></p>
 
 <p align="center">
-  <a href="https://github.com/Miao62/Reticle/releases/download/v1.3.0/Reticle.exe"><b>下载 Windows x64 版 v1.3.0</b></a>　·　
-  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.3.0">发布说明</a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/download/v1.4.0/Reticle.exe"><b>下载 Windows x64 版 v1.4.0</b></a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.4.0">发布说明</a>　·　
   <a href="docs/MATTER.md">物态仿真</a>　·　
   <a href="docs/BENCH.md">光学实验台</a>　·　
   <a href="docs/OPTICS.md">光学笔记</a>　·　
@@ -18,7 +18,24 @@
 
 把一束白光扫过硅晶圆，看彩带沿芯片阵列移动。转动一颗蓝宝石，观察相邻的刻面怎样由亮蓝变成深蓝。再把一张字母靶放到透镜下方，慢慢拉远，直到字母倒过来。
 
-**Reticle 是一座可离线使用的三维实验室。** 观察 17 件标本及各自的实验，在一米长的光学导轨上自由搭建光路，或给水、空气和果冻施加扰动。动图由程序逐帧渲染，静态截图取自 Windows 桌面版。
+**Reticle 是一座可离线使用的三维实验室。** 观察 17 件标本及各自的实验，在一米长的光学导轨上自由搭建光路，在水槽和果冻上方投放钢球，或者在碰撞台上布置一排金属球。动图由程序逐帧渲染，静态截图取自 Windows 桌面版。
+
+## 钢球冲击与固体碰撞
+
+![左上为波纹水槽，右上为流体水箱，左下为果冻碎裂，右下为钢球撞击六颗黄铜球](docs/impact/impact.webp)
+
+按 **M** 进入物态仿真。选好档位，拖动悬空的钢球来瞄准，按 **F** 投下。默认开启撞击慢镜，按空格可以停住画面，再按句点键逐帧观察。
+
+| 按 `1` 看钢球入水 | 按 `3` 对比形变和碎裂 |
+| --- | --- |
+| ![钢球在透明水箱里推开两侧的水](docs/impact/steel-tank.png) | ![钢球击中果冻，红色碎块沿切面散开](docs/impact/fracture.png) |
+| 在水槽里比较四档波高，切到水箱，从侧面看钢球怎样排开粒子。 | 先试「重击」，再点「复原果冻」，换到「击碎」。断开的 27 块果冻仍可分别拖动。 |
+
+![从俯视角查看偏碰后钢球和黄铜球的轨迹、速度方向与能量读数](docs/impact/glance.png)
+
+按 **4** 进入碰撞台。先看两颗钢球正碰，再把靶球换成铝，观察主球速度的变化。可以拖动任意球摆位，或切到「拉射」，按住球向后拖，松手发射。面板同时给出总动能、球间碰撞次数、最近一对球碰撞前后的动能和法向冲量。
+
+[操作与模型边界](docs/MATTER.md)　·　[碰撞参考计算与桌面实测](docs/IMPACT_VERIFICATION.md)
 
 ## Matter Lab · 物态仿真
 
@@ -36,9 +53,9 @@
 | ![按压使红色果冻向两侧鼓起](docs/matter/press.png) | ![拖动果冻的一侧，提起并离开平台](docs/matter/lift.png) |
 | 调低硬度，点击「按压」观察高度与应变。 | 捏住果冻上缘向上拖。松开后调低阻尼，观察余振。 |
 
-按空格暂停，用句点键逐步推进。**P** 开启悬停测量，**I** 收起面板。右侧曲线记录最近四秒的仿真数据。三种介质由四组数值模型实时驱动，水箱与空气使用二维计算域，果冻使用三维节点网络。
+按空格暂停，用句点键逐步推进。**P** 开启悬停测量，**I** 收起面板。右侧曲线记录最近四秒的仿真数据。水箱与空气使用二维计算域，果冻使用三维节点网络，金属球在平面内计算碰撞。
 
-[四个实验与物理近似](docs/MATTER.md)　·　[数值验证和桌面实测](docs/MATTER_VERIFICATION.md)
+[物态仿真操作指南](docs/MATTER.md)　·　[水、空气与果冻的初版验证](docs/MATTER_VERIFICATION.md)
 
 ## Optical Bench · 光学实验台
 
@@ -50,11 +67,11 @@
 
 ## 第一次打开
 
-1. 从 [v1.3.0 发布页](https://github.com/Miao62/Reticle/releases/tag/v1.3.0) 下载 **Reticle.exe**，将它放到想保留的文件夹。应用免安装，无需管理员权限。也可以按下文从源码构建。
+1. 从 [v1.4.0 发布页](https://github.com/Miao62/Reticle/releases/tag/v1.4.0) 下载 **Reticle.exe**，将它放到想保留的文件夹。应用免安装，无需管理员权限。也可以按下文从源码构建。
 2. 使用 64 位 Windows 10 或 11，需要 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/) 和支持 WebGL 2、浮点颜色附件的显卡驱动。缺少运行时可从微软页面安装 x64 版。日常使用无需安装 Node.js。
 3. 双击启动。按 `M` 进入物态仿真，按 `B` 打开光学实验台。在展馆按 `G` 打开图鉴，选中标本后按空格进入实验。`F11` 切换全屏，`Ctrl + S` 保存 PNG。
 
-此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在程序所在文件夹打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.3.0/SHA256SUMS.txt) 核对。
+此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在程序所在文件夹打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.4.0/SHA256SUMS.txt) 核对。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
@@ -113,6 +130,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
 | 空格 · `Esc` · `R` | 开关实验、逐层退出、复位当前展品 |
 | 「材料档案」 | 阅读标本数据与观察提示，调整曝光、色调映射、辉光和采样质量 |
 | `B` · `M` | 打开光学实验台、物态仿真，再按同一快捷键返回展馆 |
+| 物态仿真内的 `1` 至 `4` · `F` | 水、空气、果冻、碰撞，投球或发射主球 |
 | `F11` · `Ctrl + S` | 切换全屏、保存包含界面的 PNG 截图 |
 
 ## 本地运行与隐私
@@ -132,9 +150,9 @@ npm run desktop
 
 成品位于 `release\Reticle.exe`。首次构建会下载固定版本的 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50) 并校验 SHA-256。若已经下载对应的 `.nupkg`，可先将 `WEBVIEW2_SDK_PACKAGE` 环境变量设为该文件路径。`npm run dev` 用于调试渲染和界面，原生全屏与保存功能在桌面版中提供。
 
-- [物态仿真](docs/MATTER.md) 介绍浅水波、粒子流体、风洞和软体的交互与计算模型。
+- [物态仿真](docs/MATTER.md) 介绍浅水波、粒子流体、风洞、果冻碎裂与固体碰撞的交互和计算模型。
 - [光学笔记与全套标本](docs/OPTICS.md) 说明模型、数据和实验边界。
 - [测试与复现](docs/VERIFICATION.md) 记录自动检查、性能条件和已验证的平台。
 - [数值来源](data/README.md) 和 [第三方许可](THIRD_PARTY.md) 列出光学数据、Three.js 和 WebView2 的出处与许可。
 
-本项目适合观察和教学。颜色、发光强度和材料缺陷分布有示意成分，不能据此鉴定样品或替代光学测量。
+本项目适合观察和教学。果冻的破裂阈值与切面用于演示，碰撞台仅计算平动，水花外观经过增强。颜色、发光强度和材料缺陷分布有示意成分，不能据此鉴定样品或替代光学测量。

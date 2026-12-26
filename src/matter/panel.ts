@@ -3,8 +3,15 @@ import { glyph } from '../bench/panel'
 import { desktop } from '../desktop'
 import { media } from './lab'
 import type { Medium, Laboratory } from './lab'
+import { strengths } from './impact'
 
 const art: Record<string, string> = {
+  collision:
+    '<circle cx="5.3" cy="12" r="4.3"/><circle cx="18.7" cy="12" r="4.3"/><path d="M10 4l2 2 2-2m-4 16 2-2 2 2M3.7 11.3l1-1M17 11.3l1-1"/>',
+  ball: '<circle cx="12" cy="15" r="6.6"/><path d="M9 14a3.1 3.1 0 0 1 2.6-2.1M12 2v3M6 3.5v3m12-3v3"/>',
+  launch:
+    '<path d="M12 1v12m-4-4 4 4 4-4M4 20l4-2m12 2-4-2M3 14l3 .5m15-.5-3 .5"/><circle cx="12" cy="18.5" r="2.5"/>',
+  slow: '<path d="M12 2a10 10 0 1 1-9 14M3 11v-.1M5 6l.1-.1"/><path d="M10 8l6 4-6 4Z"/>',
   water:
     '<path d="M12 2c-2.2 3.9-7 8.8-7 13a7 7 0 0 0 14 0c0-4.2-4.8-9.1-7-13Z"/><path d="M8 14a4 4 0 0 0 3.5 4.5"/>',
   air: '<path d="M2 8h10a3 3 0 1 0-3-3M2 12h17a2.8 2.8 0 1 0-2-4.8M4 16h9a3 3 0 1 1-3 3"/>',
@@ -35,7 +42,7 @@ export const titles = {
     '水',
     'WATER',
     '水面波纹',
-    '点击水面投下一滴水，按住拖动划出波纹。',
+    '点按水面造波。选择金属球档位可调整落点，按 F 投球。',
     '最大位移',
     'mm',
     '浅水波速',
@@ -47,7 +54,7 @@ export const titles = {
     '水',
     'WATER',
     '流体水箱',
-    '在水中按住拖动，或点「溃坝」释放左侧水柱。',
+    '拖动金环推水。选择金属球档位后，可左右移动落点。',
     '最高水点',
     'cm',
     '平均流速',
@@ -71,13 +78,25 @@ export const titles = {
     '果冻',
     'GEL',
     '弹性形变',
-    '点按轻戳果冻，或拖动提起再松手看它回弹。',
+    '拖动提起果冻，或选「击碎」后按 F 投球。',
     '均方根应变',
     '%',
     '最高点',
     'cm',
     '三维软体 · XPBD',
-    '打开节点骨架，观察按压时内部结构的变化。降低阻尼可延长回弹。'
+    '调节硬度，观察同一档撞击带来的形变。复原果冻会保留当前参数。'
+  ],
+  collision: [
+    '碰撞',
+    'IMPACT',
+    '固体碰撞',
+    '拖动球体摆位，按 F 发射。切到拉射可瞄准任意方向。',
+    '总动能',
+    'J',
+    '球间碰撞',
+    '次',
+    '平面刚体 · 冲量法',
+    '蓝色箭头指示主球速度，金色箭头对应靶球。把阻力调为零，比较不同恢复系数下的碰撞。'
   ]
 } as const
 type Dial = [string, string, number, number, number, string, number]
@@ -102,6 +121,11 @@ export const dials: Record<Medium, Dial[]> = {
     ['firmness', '硬度', 1, 100, 1, '%', 0],
     ['damping', '内部阻尼', 0.5, 24, 0.5, 's⁻¹', 1],
     ['gravity', '重力加速度', 1, 20, 0.01, 'm/s²', 2]
+  ],
+  collision: [
+    ['speed', '发射速度', 0.15, 2.5, 0.05, 'm/s', 2],
+    ['bounce', '恢复系数', 0, 100, 1, '%', 0],
+    ['drag', '滑动阻力', 0, 2, 0.02, 's⁻¹', 2]
   ]
 }
 export function layout() {
@@ -123,6 +147,7 @@ export function layout() {
     <div class="ml-head">
       <div class="ob-overline"><b></b><i></i>MATTER LAB</div>
       <h1></h1><p></p>
+      <div class="ml-report" hidden><em></em><span></span></div>
     </div>
     <div class="ml-monitor" aria-hidden="true" hidden></div>
     <div class="ml-probe" hidden></div>
@@ -157,7 +182,12 @@ export function layout() {
     <h3>水 · 流体水箱</h3><p>在二维剖面中，用粒子与密度约束近似液体运动。画面沿纵深延展以便观察。金环代表外部推动器。装水量控制初始粒子数，黏滞强度是相对参数，最高水点包括飞溅的粒子。容器四周均有限位。</p>
     <h3>空气 · 二维风洞</h3><p>左进右出，障碍物不透流。浅色烟线和粒子是示踪物，金色烟迹来自拖动。下游测点位于通道长的 78% 处、横向居中。按 P 显示金色十字，测点在障碍物内时读数显示「遮挡」。涡量按俯视方向标色。计算简化了黏性和三维湍流。</p>
     <h3>果冻 · 三维弹性体</h3><p>216 个节点通过长度和局部体积约束相连，按压后校正总体积。应变是全部连接的相对长度变化的均方根。硬度是相对控制量。边缘设有限位，外观和参数未经实物材料标定。</p>
-    <div class="ml-shortcuts"><span>1 / 2 / 3　切换介质</span><span>空格　暂停或继续</span><span>.　单步前进</span><span>R　复位视角</span><span>P　悬停测量</span><span>I　沉浸观察</span><span>Esc　返回</span></div>
+    <h3>钢球冲击 · 四档</h3><p>选档后拖动钢球或点击目标调整落点，按 F 或点击「投球」。球径和初速逐档增加。慢镜会在撞击前后短暂降至 0.25×。点「收球」可移走钢球，保留水波或碎块。</p>
+    <p>面板记录钢球首次接触时的速率和动能。波纹水槽在入水时激发环形波，飞沫仅作显示。水箱中的球与水粒子会相互推挤。溃坝时，球可能先落到干燥的箱底，此时读数标为「先触箱底」。</p>
+    <p>果冻受撞时先形变。入射动能达到破裂阈值后，果冻沿预先划分的 27 个区域断开。每块仍可变形和抓取，应变改为统计块内连接。硬度越高，阈值越高。增大重力后，「重击」也可能击碎较软的果冻。点「复原果冻」可保留材料参数并恢复原形。切面和阈值仅供演示。</p>
+    <h3>固体碰撞 · 平面刚体</h3><p>选择布局和靶球材质，拖动摆位，按 F 发射主球。切换到「拉射」，按住任意球向出射方向的反向拖动，松开即发射。速度上限取自发射速度。拖球会停止上一轮运动。再次按 F 会从当前摆位发射主球。</p>
+    <p>球间计数不含撞壁。最近一次碰撞显示这对球碰撞前后的平动动能。恢复系数控制法向相对速度，阻力使速度指数衰减。计算忽略自旋和永久变形，多点接触按顺序近似。按 P 查看球的材质、速度和质量。</p>
+    <div class="ml-shortcuts"><span>1 / 2 / 3 / 4　切换实验</span><span>F　投球或发射</span><span>空格　暂停或继续</span><span>.　单步前进</span><span>R　复位视角</span><span>P　悬停测量</span><span>I　沉浸观察</span><span>Esc　返回</span></div>
   </dialog>`
 }
 
@@ -166,7 +196,7 @@ const choices = (key: string, options: string[][], current: string) =>
 const check = (name: string, id: string, value: boolean) =>
   `<button data-ml="${id}" aria-pressed="${value}" class="ml-check"><i>${pic('check', 13)}</i>${name}</button>`
 export function settings(lab: Laboratory) {
-  const { mode: m, air, gel, water } = lab
+  const { mode: m, air, gel, water, collision: t, ball: b } = lab
   const selector =
     m === 'water' || m === 'tank'
       ? choices(
@@ -178,39 +208,60 @@ export function settings(lab: Laboratory) {
           m
         )
       : ''
-  const heading = m === 'water' ? '波源' : m === 'tank' ? '水箱扰动' : m === 'air' ? '障碍物' : '施加外力'
+  const heading =
+    m === 'water'
+      ? '波源'
+      : m === 'tank'
+        ? '水箱扰动'
+        : m === 'air'
+          ? '障碍物'
+          : m === 'collision'
+            ? '靶球材质'
+            : '施加外力'
   const controls =
-    m === 'water'
+    m === 'collision'
       ? choices(
-          'source',
+          'metal',
           [
-            ['manual', '手动'],
-            ['pair', '双波源'],
-            ['rain', '落雨']
+            ['steel', '钢'],
+            ['brass', '黄铜'],
+            ['aluminium', '铝']
           ],
-          water.source
+          t.metal
         )
-      : m === 'tank'
-        ? '<div class="ml-choices ml-forces"><button data-ml="dam">溃坝</button><button data-ml="shake">晃动</button><button data-ml="settle">复平</button></div>'
-        : m === 'air'
-          ? choices(
-              'shape',
-              [
-                ['circle', '圆柱'],
-                ['wing', '翼型'],
-                ['none', '无']
-              ],
-              air.shape
-            )
-          : `<div class="ml-choices ml-forces"><button data-ml="press">按压</button><button data-ml="push">侧推</button><button data-ml="toss">抛落</button></div>`
+      : m === 'water'
+        ? choices(
+            'source',
+            [
+              ['manual', '手动'],
+              ['pair', '双波源'],
+              ['rain', '落雨']
+            ],
+            water.source
+          )
+        : m === 'tank'
+          ? '<div class="ml-choices ml-forces"><button data-ml="dam">溃坝</button><button data-ml="shake">晃动</button><button data-ml="settle">复平</button></div>'
+          : m === 'air'
+            ? choices(
+                'shape',
+                [
+                  ['circle', '圆柱'],
+                  ['wing', '翼型'],
+                  ['none', '无']
+                ],
+                air.shape
+              )
+            : `<div class="ml-choices ml-forces"><button data-ml="press">按压</button><button data-ml="push">侧推</button><button data-ml="toss">抛落</button></div>`
   const extra =
-    m === 'water'
-      ? `${check('双缝挡板', 'baffle', water.baffle)}${check('槽底网格', 'grid', lab.grid)}`
-      : m === 'tank'
-        ? `${check('持续晃动', 'rocking', lab.tank.rocking)}${check('粒子视图', 'particles', lab.tank.particles)}`
-        : m === 'air'
-          ? `${check('示踪粒子', 'streams', air.streams)}<button data-ml="gust">施加阵风</button>`
-          : check('节点骨架', 'cage', gel.cage)
+    m === 'collision'
+      ? check('速度箭头', 'arrows', t.arrows) + check('运动轨迹', 'trails', t.trails)
+      : m === 'water'
+        ? `${check('双缝挡板', 'baffle', water.baffle)}${check('槽底网格', 'grid', lab.grid)}`
+        : m === 'tank'
+          ? `${check('持续晃动', 'rocking', lab.tank.rocking)}${check('粒子视图', 'particles', lab.tank.particles)}`
+          : m === 'air'
+            ? `${check('示踪粒子', 'streams', air.streams)}<button data-ml="gust">施加阵风</button>`
+            : check('节点骨架', 'cage', gel.cage)
   const body = lab.body as unknown as Record<string, number>
   const fields = dials[m]
     .map(([key, label, min, max, step, unit, decimals]) => {
@@ -224,7 +275,44 @@ export function settings(lab: Laboratory) {
       <input type="range" aria-label="${label}" min="${min * factor}" max="${max * factor}" step="${step * factor}" value="${body[key] * factor}" data-dial="${key}" data-factor="${factor}" data-decimals="${decimals}" style="--pos:${(100 * (body[key] - min)) / (max - min)}%"></label>`
     })
     .join('')
-  return `${selector}<div class="ml-line"><strong>${pic('tune')}${heading}</strong>${m === 'water' ? '<button data-ml="still">平息水面</button>' : m === 'air' && air.shape !== 'none' ? '<button data-ml="center">障碍复位</button>' : m === 'tank' ? `<small id="ml-count">${lab.tank.count} 粒子</small>` : ''}</div>
+  const slow = `<button class="ml-slow" data-ml="slow" title="撞击时自动慢放至 0.25×" aria-pressed="${lab.slow}">${pic('slow', 15)}慢镜</button>`
+  const projectile = b
+    ? `<div class="ml-shot">
+    <div class="ml-line"><strong>${pic('ball')}金属球</strong><small id="ml-weight">Ø${Math.round(b.r * 2000)} mm · ${Math.round(b.mass * 1000)} g</small>${slow}</div>
+    <div class="ml-line ml-launch-row">
+      ${choices(
+        'level',
+        strengths.map((s, i) => [String(i), m === 'gel' && i === 3 ? '击碎' : s]),
+        String(b.level)
+      )}
+      <button data-ml="fire" class="ml-primary" title="投放钢球 (F)">${pic('launch', 16)}投球</button>
+    </div>
+  </div>`
+    : m === 'collision'
+      ? `<div class="ml-shot">
+    <div class="ml-line"><strong>${pic('collision')}碰撞布局</strong>${slow}</div>
+    ${choices(
+      'pattern',
+      [
+        ['head', '正碰'],
+        ['glance', '偏碰'],
+        ['chain', '连撞'],
+        ['rack', '散射']
+      ],
+      t.pattern
+    )}
+    <div class="ml-line ml-launch-row">${choices(
+      'tool',
+      [
+        ['place', '摆位'],
+        ['sling', '拉射']
+      ],
+      t.sling ? 'sling' : 'place'
+    )}
+      <button data-ml="fire" class="ml-primary" title="从摆位发射主球 (F)">${pic('start', 14)}发射</button>
+    </div></div>`
+      : ''
+  return `${selector}${projectile}<div class="ml-line"><strong>${pic('tune')}${heading}</strong>${m === 'water' ? '<button data-ml="still">平息水面</button>' : m === 'air' && air.shape !== 'none' ? '<button data-ml="center">障碍复位</button>' : m === 'tank' ? `<small id="ml-count">${lab.tank.count} 粒子</small>` : m === 'gel' ? '<button data-ml="restore">复原果冻</button>' : m === 'collision' ? '<button data-ml="arrange">回到摆位</button>' : ''}</div>
     ${controls}<div class="ml-dials">${fields}</div>
     ${
       m === 'air'
@@ -239,5 +327,5 @@ export function settings(lab: Laboratory) {
           )
         : ''
     }
-    <div class="ml-checks">${extra}</div>`
+    <div class="ml-checks">${extra}${b ? '<button data-ml="recall" class="ml-recall">收球</button>' : ''}</div>`
 }

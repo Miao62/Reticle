@@ -1,0 +1,347 @@
+{
+  "modes": [
+    "water",
+    "tank",
+    "air",
+    "gel",
+    "collision"
+  ],
+  "observations": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1920,
+      "height": 1011,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1600,
+      "height": 960,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1600,
+      "height": 1000,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1680,
+      "height": 940,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1660,
+      "height": 850,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1600,
+      "height": 811,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1410,
+      "height": 851,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1427,
+      "height": 897,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1160,
+      "height": 851,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1190,
+      "height": 745,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1260,
+      "height": 690,
+      "verticalScrollPx": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 1024,
+      "height": 640,
+      "verticalScrollPx": [
+        40,
+        0,
+        0,
+        0,
+        5
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 800,
+      "height": 570,
+      "verticalScrollPx": [
+        110,
+        67,
+        32,
+        24,
+        75
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 784,
+      "height": 536,
+      "verticalScrollPx": [
+        144,
+        101,
+        66,
+        58,
+        109
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 570,
+      "height": 380,
+      "verticalScrollPx": [
+        296,
+        253,
+        218,
+        210,
+        261
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 460,
+      "height": 340,
+      "verticalScrollPx": [
+        336,
+        293,
+        277,
+        250,
+        301
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 430,
+      "height": 860,
+      "verticalScrollPx": [
+        403,
+        412,
+        278,
+        339,
+        411
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 375,
+      "height": 808,
+      "verticalScrollPx": [
+        448,
+        412,
+        285,
+        365,
+        416
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "verticalScrollPx": [
+        492,
+        460,
+        338,
+        417,
+        458
+      ],
+      "maxSidebarOverflowPx": 0,
+      "clippedLabels": [],
+      "coveredTargetsInView": []
+    }
+  ]
+}
