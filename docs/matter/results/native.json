@@ -1,0 +1,126 @@
+{
+  "issues": [],
+  "machine": {
+    "width": 1427,
+    "height": 897,
+    "dpr": 2,
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "exhibits": 17,
+    "qa": "undefined"
+  },
+  "jsonExport": 787,
+  "jsonImport": true,
+  "custom": {
+    "formed": "实像 · 倒立 · 放大",
+    "objective": "bars",
+    "x": 950,
+    "m": -1.5,
+    "roundtrip": true
+  },
+  "fullscreen": true,
+  "png": [
+    2854,
+    1794
+  ],
+  "switching": true,
+  "matter": {
+    "waves": {
+      "time": 1.38,
+      "values": [
+        "1.47",
+        "0.56"
+      ]
+    },
+    "singleStep": 0.009999999999999787,
+    "slits": {
+      "time": 4.18,
+      "values": [
+        "1.85",
+        "0.56"
+      ]
+    },
+    "dam": {
+      "time": 0.47,
+      "values": [
+        "43.67",
+        "0.74"
+      ]
+    },
+    "paddle": {
+      "time": 2.48,
+      "values": [
+        "24.26",
+        "1.22"
+      ]
+    },
+    "particles": {
+      "time": 3.02,
+      "values": [
+        "27.06",
+        "0.97"
+      ]
+    },
+    "wind": {
+      "time": 3.65,
+      "values": [
+        "1.53",
+        "0.47"
+      ]
+    },
+    "tracer": {
+      "time": 4.9,
+      "values": [
+        "1.65",
+        "-0.09"
+      ]
+    },
+    "curl": {
+      "time": 5.87,
+      "values": [
+        "1.19",
+        "0.58"
+      ]
+    },
+    "wing": {
+      "time": 7.7,
+      "values": [
+        "1.52",
+        "0.61"
+      ]
+    },
+    "jelly": {
+      "time": 1.35,
+      "values": [
+        "2.5",
+        "9.61"
+      ]
+    },
+    "press": {
+      "time": 2.23,
+      "values": [
+        "21.9",
+        "7.00"
+      ]
+    },
+    "lift": {
+      "time": 4.08,
+      "values": [
+        "3.7",
+        "13.99"
+      ]
+    },
+    "lattice": {
+      "time": 5.78,
+      "values": [
+        "2.5",
+        "9.62"
+      ]
+    },
+    "saved": [
+      2854,
+      1794
+    ]
+  },
+  "glError": 0
+}

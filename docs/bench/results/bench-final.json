@@ -1,0 +1,401 @@
+{
+  "started": "2026-12-26T14:09:18.911Z",
+  "browser": "159.0.8154.113",
+  "width": 1440,
+  "height": 900,
+  "dpr": 1,
+  "framesPerTrial": 150,
+  "memory": {
+    "gallery": {
+      "textures": 8,
+      "geometries": 3,
+      "programs": 13,
+      "dom": 206,
+      "glError": 0,
+      "heapMiB": 4.53,
+      "workingMiB": 538.3,
+      "privateMiB": 456.72,
+      "gpuDedicatedMiB": 183.26,
+      "gpuSharedMiB": 3.56
+    },
+    "bench": {
+      "textures": 8,
+      "geometries": 16,
+      "programs": 22,
+      "dom": 469,
+      "glError": 0,
+      "heapMiB": 5.97,
+      "workingMiB": 585.57,
+      "privateMiB": 585,
+      "gpuDedicatedMiB": 270.84,
+      "gpuSharedMiB": 18.84
+    },
+    "warm": {
+      "textures": 8,
+      "geometries": 16,
+      "programs": 23,
+      "dom": 472,
+      "glError": 0,
+      "heapMiB": 7.33,
+      "workingMiB": 608.25,
+      "privateMiB": 505.41,
+      "gpuDedicatedMiB": 174.9,
+      "gpuSharedMiB": 8.08
+    },
+    "after12": {
+      "textures": 8,
+      "geometries": 16,
+      "programs": 23,
+      "dom": 472,
+      "glError": 0,
+      "heapMiB": 7.27,
+      "workingMiB": 613.68,
+      "privateMiB": 548.42,
+      "gpuDedicatedMiB": 216.27,
+      "gpuSharedMiB": 8.64
+    },
+    "returned": {
+      "textures": 11,
+      "geometries": 16,
+      "programs": 23,
+      "dom": 472,
+      "glError": 0,
+      "heapMiB": 7.26,
+      "workingMiB": 614.29,
+      "privateMiB": 609.11,
+      "gpuDedicatedMiB": 230.98,
+      "gpuSharedMiB": 8.5
+    }
+  },
+  "trials": {
+    "single": {
+      "layout": "single",
+      "calls": 38,
+      "triangles": 41636,
+      "pixels": 648742,
+      "samples": 4,
+      "framebufferMiB": 37.801918029785156,
+      "draws": 173,
+      "sensorPasses": 171,
+      "intervalMs": {
+        "n": 149,
+        "p50": 6.2,
+        "p95": 6.4,
+        "max": 6.6
+      },
+      "cpuMs": {
+        "n": 150,
+        "p50": 1.3,
+        "p95": 1.8,
+        "max": 2.1
+      },
+      "stageMs": {
+        "n": 150,
+        "p50": 0.7,
+        "p95": 1.1,
+        "max": 1.3
+      },
+      "diagramMs": {
+        "n": 148,
+        "p50": 0.2,
+        "p95": 0.3,
+        "max": 0.4
+      },
+      "readoutMs": {
+        "n": 148,
+        "p50": 0.2,
+        "p95": 0.3,
+        "max": 0.4
+      },
+      "gpuTimer": true,
+      "gpuMs": {
+        "n": 150,
+        "p50": 2.695,
+        "p95": 4.168,
+        "max": 6.949
+      },
+      "inputToSubmitMs": {
+        "n": 150,
+        "p50": 6.2,
+        "p95": 7,
+        "max": 7.8
+      },
+      "trustedToSubmitMs": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "n": 150,
+        "p50": 11.1,
+        "p95": 11.8,
+        "max": 13
+      }
+    },
+    "relay": {
+      "layout": "relay",
+      "calls": 38,
+      "triangles": 73422,
+      "pixels": 648742,
+      "samples": 4,
+      "framebufferMiB": 37.801918029785156,
+      "draws": 173,
+      "sensorPasses": 171,
+      "intervalMs": {
+        "n": 149,
+        "p50": 6.3,
+        "p95": 6.4,
+        "max": 6.8
+      },
+      "cpuMs": {
+        "n": 150,
+        "p50": 1.1,
+        "p95": 1.5,
+        "max": 1.6
+      },
+      "stageMs": {
+        "n": 150,
+        "p50": 0.6,
+        "p95": 0.9,
+        "max": 1
+      },
+      "diagramMs": {
+        "n": 148,
+        "p50": 0.2,
+        "p95": 0.3,
+        "max": 0.5
+      },
+      "readoutMs": {
+        "n": 148,
+        "p50": 0.1,
+        "p95": 0.3,
+        "max": 0.3
+      },
+      "gpuTimer": true,
+      "gpuMs": {
+        "n": 150,
+        "p50": 2.742,
+        "p95": 3.866,
+        "max": 5.884
+      },
+      "inputToSubmitMs": {
+        "n": 150,
+        "p50": 6.2,
+        "p95": 7,
+        "max": 7.6
+      },
+      "trustedToSubmitMs": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "n": 150,
+        "p50": 11.4,
+        "p95": 11.9,
+        "max": 14.5
+      }
+    },
+    "iris": {
+      "layout": "stop",
+      "calls": 39,
+      "triangles": 64416,
+      "pixels": 648742,
+      "samples": 4,
+      "framebufferMiB": 37.801918029785156,
+      "draws": 172,
+      "sensorPasses": 170,
+      "intervalMs": {
+        "n": 149,
+        "p50": 6.2,
+        "p95": 6.4,
+        "max": 6.7
+      },
+      "cpuMs": {
+        "n": 150,
+        "p50": 1.2,
+        "p95": 1.5,
+        "max": 1.9
+      },
+      "stageMs": {
+        "n": 150,
+        "p50": 0.6,
+        "p95": 0.9,
+        "max": 1.1
+      },
+      "diagramMs": {
+        "n": 148,
+        "p50": 0.3,
+        "p95": 0.4,
+        "max": 0.6
+      },
+      "readoutMs": {
+        "n": 148,
+        "p50": 0.1,
+        "p95": 0.2,
+        "max": 0.3
+      },
+      "gpuTimer": true,
+      "gpuMs": {
+        "n": 150,
+        "p50": 1.27,
+        "p95": 2.003,
+        "max": 3.76
+      },
+      "inputToSubmitMs": {
+        "n": 150,
+        "p50": 6.2,
+        "p95": 7,
+        "max": 7.6
+      },
+      "trustedToSubmitMs": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "n": 150,
+        "p50": 11.3,
+        "p95": 11.9,
+        "max": 12.6
+      }
+    },
+    "camera": {
+      "layout": "stop",
+      "calls": 38,
+      "triangles": 64414,
+      "pixels": 648742,
+      "samples": 4,
+      "framebufferMiB": 37.801918029785156,
+      "draws": 172,
+      "sensorPasses": 0,
+      "intervalMs": {
+        "n": 149,
+        "p50": 6.3,
+        "p95": 6.4,
+        "max": 6.7
+      },
+      "cpuMs": {
+        "n": 150,
+        "p50": 0.6,
+        "p95": 0.9,
+        "max": 1
+      },
+      "stageMs": {
+        "n": 150,
+        "p50": 0.4,
+        "p95": 0.7,
+        "max": 0.8
+      },
+      "diagramMs": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "readoutMs": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gpuTimer": true,
+      "gpuMs": {
+        "n": 150,
+        "p50": 0.807,
+        "p95": 1.293,
+        "max": 1.932
+      },
+      "inputToSubmitMs": {
+        "n": 150,
+        "p50": 6.2,
+        "p95": 6.7,
+        "max": 7.2
+      },
+      "trustedToSubmitMs": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "n": 150,
+        "p50": 11.9,
+        "p95": 12.2,
+        "max": 12.4
+      }
+    },
+    "hardware": {
+      "layout": "single",
+      "calls": 38,
+      "triangles": 41636,
+      "pixels": 648742,
+      "samples": 4,
+      "framebufferMiB": 37.801918029785156,
+      "draws": 173,
+      "sensorPasses": 172,
+      "intervalMs": {
+        "n": 149,
+        "p50": 6.2,
+        "p95": 6.3,
+        "max": 6.6
+      },
+      "cpuMs": {
+        "n": 150,
+        "p50": 0.8,
+        "p95": 1.3,
+        "max": 1.6
+      },
+      "stageMs": {
+        "n": 150,
+        "p50": 0.4,
+        "p95": 0.7,
+        "max": 0.8
+      },
+      "diagramMs": {
+        "n": 149,
+        "p50": 0.3,
+        "p95": 0.4,
+        "max": 0.8
+      },
+      "readoutMs": {
+        "n": 149,
+        "p50": 0.1,
+        "p95": 0.2,
+        "max": 0.3
+      },
+      "gpuTimer": true,
+      "gpuMs": {
+        "n": 150,
+        "p50": 1.516,
+        "p95": 2.113,
+        "max": 2.803
+      },
+      "inputToSubmitMs": {
+        "n": 150,
+        "p50": 1,
+        "p95": 1.5,
+        "max": 1.8
+      },
+      "trustedToSubmitMs": {
+        "n": 150,
+        "p50": 1,
+        "p95": 1.5,
+        "max": 1.8
+      },
+      "inputToNextRafMs": {
+        "n": 150,
+        "p50": 6.3,
+        "p95": 6.5,
+        "max": 6.8
+      }
+    }
+  },
+  "issues": [],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstOpenMs": 514,
+  "framesWhileIdle": 0
+}

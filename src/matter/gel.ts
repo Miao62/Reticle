@@ -1,0 +1,375 @@
+// A volume of equal-mass particles, not a deformed shell. All positions
+// are in metres. The unitless firmness dial controls relative compliance.
+export const N = 6,
+  NODE_COUNT = N ** 3,
+  EDGE = 0.1,
+  SPACING = EDGE / (N - 1),
+  GEL_DT = 1 / 240
+export const node = (x: number, y: number, z: number) => 3 * (x + N * (y + N * z))
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
+type Point = [number, number, number]
+type Hold = { weights: Float32Array; offset: Float32Array; target: Point }
+
+export class Gel {
+  readonly p = new Float32Array(NODE_COUNT * 3)
+  readonly v = new Float32Array(NODE_COUNT * 3)
+  readonly rest = new Float32Array(NODE_COUNT * 3)
+  readonly links: Uint16Array
+  private lengths: Float32Array
+  private tets: Uint16Array
+  private lambda: Float32Array
+  private previous = new Float32Array(NODE_COUNT * 3)
+  private squeeze = 0
+  private grip?: Hold
+  private skew = 1
+  private surface = new Uint16Array(6 * (N - 1) ** 2 * 2 * 3)
+  private normal = new Float32Array(NODE_COUNT * 3)
+  time = 0
+  firmness = 46
+  damping = 5.5
+  gravity = 9.81
+  cage = false
+
+  constructor() {
+    const edges: number[] = [],
+      lengths: number[] = [],
+      tets: number[] = []
+    for (let z = 0; z < N; z++)
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const i = node(x, y, z)
+          this.rest.set([x * SPACING - EDGE / 2, y * SPACING, z * SPACING - EDGE / 2], i)
+          // Structural and symmetric shear links. Long body diagonals are
+          // regularised by six positive-oriented tetrahedra in each cell.
+          for (let c = -1; c <= 1; c++)
+            for (let b = -1; b <= 1; b++)
+              for (let a = -1; a <= 1; a++) {
+                const q = a * a + b * b + c * c
+                const j = node(x + a, y + b, z + c)
+                if (
+                  i >= j ||
+                  q > 2 ||
+                  x + a < 0 ||
+                  x + a >= N ||
+                  y + b < 0 ||
+                  y + b >= N ||
+                  z + c < 0 ||
+                  z + c >= N
+                )
+                  continue
+                edges.push(i, j)
+                lengths.push(Math.sqrt(q) * SPACING)
+              }
+          if (x === N - 1 || y === N - 1 || z === N - 1) continue
+          const x1 = i + 3,
+            y1 = i + 3 * N,
+            z1 = i + 3 * N * N,
+            end = node(x + 1, y + 1, z + 1)
+          const ring = [x1, x1 + 3 * N, y1, y1 + 3 * N * N, z1, z1 + 3, x1]
+          for (let k = 0; k < 6; k++) tets.push(i, ring[k], ring[k + 1], end)
+        }
+    this.links = Uint16Array.from(edges)
+    this.lengths = Float32Array.from(lengths)
+    this.tets = Uint16Array.from(tets)
+    this.lambda = new Float32Array(lengths.length + tets.length / 4)
+    // Boundary faces follow the same face diagonals as the tetrahedra.
+    const strides = [3, 3 * N, 3 * N * N]
+    let offset = 0
+    for (let axis = 0; axis < 3; axis++)
+      for (const end of [0, N - 1]) {
+        const du = strides[(axis + 1) % 3],
+          dv = strides[(axis + 2) % 3]
+        for (let y = 0; y < N - 1; y++)
+          for (let x = 0; x < N - 1; x++) {
+            const a = strides[axis] * end + du * x + dv * y,
+              b = a + du,
+              c = b + dv,
+              d = a + dv
+            this.surface.set(end ? [a, b, c, a, c, d] : [a, d, c, a, c, b], offset)
+            offset += 6
+          }
+      }
+    this.reset(0.022)
+  }
+  reset(lift = 0) {
+    this.release()
+    this.p.set(this.rest)
+    this.v.fill(0)
+    this.time = this.squeeze = 0
+    this.skew = 1
+    for (let i = 1; i < this.p.length; i += 3) this.p[i] += lift
+  }
+  toss() {
+    this.release()
+    this.squeeze = 0
+    // A centred lift and release, with a small asymmetric kick.
+    this.skew *= -1
+    for (let i = 0; i < this.p.length; i += 3) {
+      const y = this.rest[i + 1]
+      this.p[i] = this.rest[i] + this.skew * y * 0.145
+      this.p[i + 1] = y + 0.068
+      this.p[i + 2] = this.rest[i + 2]
+      this.v[i] = -this.skew * y * 0.64
+      this.v[i + 1] = 0
+      this.v[i + 2] = 0
+    }
+  }
+  press() {
+    this.release()
+    this.squeeze = 0.34
+  }
+  push() {
+    this.skew *= -1
+    for (let i = 0; i < this.p.length; i += 3) {
+      this.v[i] += this.skew * (this.rest[i + 1] / EDGE - 0.26) * 1.54
+    }
+  }
+  poke() {
+    if (!this.grip) return
+    for (let i = 0; i < NODE_COUNT; i++) {
+      const s = this.grip.weights[i]
+      this.v[i * 3 + 1] -= s * 1.45
+      this.v[i * 3] -= s * this.p[i * 3] * 12
+      this.v[i * 3 + 2] -= s * this.p[i * 3 + 2] * 12
+    }
+  }
+  get held() {
+    return !!this.grip
+  }
+  grab(point: Point) {
+    const weights = new Float32Array(NODE_COUNT),
+      offset = new Float32Array(this.p.length)
+    let best = 0
+    for (let i = 0; i < this.p.length; i += 3) {
+      let d = 0
+      for (let k = 0; k < 3; k++) {
+        const x = this.p[i + k] - point[k]
+        offset[i + k] = x
+        d += x * x
+      }
+      best = Math.max(best, (weights[i / 3] = Math.exp(-d / 0.029 ** 2)))
+    }
+    if (best < 0.001) return
+    for (let j = 0; j < weights.length; j++) weights[j] = Math.max(0, (weights[j] / best - 0.09) / 0.91)
+    this.grip = { weights, offset, target: point }
+    this.squeeze = 0
+  }
+  drag(x: number, y: number, z: number) {
+    if (this.grip) this.grip.target = [clamp(x, -0.095, 0.095), clamp(y, 0, 0.24), clamp(z, -0.095, 0.095)]
+  }
+  release() {
+    this.grip = undefined
+  }
+  private attract() {
+    const { grip: g, p } = this
+    if (!g) return
+    for (let j = 0; j < g.weights.length; j++) {
+      const w = g.weights[j] * 0.16
+      if (w <= 0) continue
+      const i = j * 3
+      for (let k = 0; k < 3; k++)
+        p[i + k] += w * clamp(g.target[k] + g.offset[i + k] - p[i + k], -0.008, 0.008)
+    }
+  }
+  private stretch(alpha: number) {
+    const { p, links, lengths, lambda } = this
+    for (let k = 0; k < lengths.length; k++) {
+      const i = links[2 * k],
+        j = links[2 * k + 1]
+      const dx = p[i] - p[j],
+        dy = p[i + 1] - p[j + 1],
+        dz = p[i + 2] - p[j + 2]
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz + 1e-16)
+      const dl = (lengths[k] - d - alpha * lambda[k]) / (2 + alpha)
+      lambda[k] += dl
+      const a = dl / d
+      p[i] += a * dx
+      p[i + 1] += a * dy
+      p[i + 2] += a * dz
+      p[j] -= a * dx
+      p[j + 1] -= a * dy
+      p[j + 2] -= a * dz
+    }
+  }
+  // Signed tetrahedron volume, scaled to a length. This constraint resists
+  // both compression and inversion while the distance links allow shear.
+  private volume(alpha: number) {
+    const { p, tets: t, lengths, lambda } = this,
+      scale = 1 / (SPACING * SPACING)
+    for (let j = 0; j < t.length; j += 4) {
+      const a = t[j],
+        b = t[j + 1],
+        c = t[j + 2],
+        d = t[j + 3],
+        k = lengths.length + j / 4
+      const bx = p[b] - p[a],
+        by = p[b + 1] - p[a + 1],
+        bz = p[b + 2] - p[a + 2]
+      const cx = p[c] - p[a],
+        cy = p[c + 1] - p[a + 1],
+        cz = p[c + 2] - p[a + 2]
+      const dx = p[d] - p[a],
+        dy = p[d + 1] - p[a + 1],
+        dz = p[d + 2] - p[a + 2]
+      const ux = (cy * dz - cz * dy) * scale,
+        uy = (cz * dx - cx * dz) * scale,
+        uz = (cx * dy - cy * dx) * scale
+      const vx = (dy * bz - dz * by) * scale,
+        vy = (dz * bx - dx * bz) * scale,
+        vz = (dx * by - dy * bx) * scale
+      const wx = (by * cz - bz * cy) * scale,
+        wy = (bz * cx - bx * cz) * scale,
+        wz = (bx * cy - by * cx) * scale
+      const ax = -ux - vx - wx,
+        ay = -uy - vy - wy,
+        az = -uz - vz - wz
+      const norm =
+        ax * ax +
+        ay * ay +
+        az * az +
+        ux * ux +
+        uy * uy +
+        uz * uz +
+        vx * vx +
+        vy * vy +
+        vz * vz +
+        wx * wx +
+        wy * wy +
+        wz * wz
+      const dl = (SPACING - bx * ux - by * uy - bz * uz - alpha * lambda[k]) / (norm + alpha)
+      lambda[k] += dl
+      p[a] += dl * ax
+      p[a + 1] += dl * ay
+      p[a + 2] += dl * az
+      p[b] += dl * ux
+      p[b + 1] += dl * uy
+      p[b + 2] += dl * uz
+      p[c] += dl * vx
+      p[c + 1] += dl * vy
+      p[c + 2] += dl * vz
+      p[d] += dl * wx
+      p[d + 1] += dl * wy
+      p[d + 2] += dl * wz
+    }
+  }
+  // Project a single bulk-volume constraint on the closed outer mesh.
+  // The sum of a dot ((b-a) cross (c-a)) is six times the signed volume.
+  // Its gradient at each vertex is the sum of adjacent face normals.
+  private preserveVolume(hold: boolean) {
+    const { p, surface: t, normal: n } = this
+    n.fill(0)
+    let total = 0
+    for (let j = 0; j < t.length; j += 3) {
+      const a = t[j],
+        b = t[j + 1],
+        c = t[j + 2]
+      const x = p[b] - p[a],
+        y = p[b + 1] - p[a + 1],
+        z = p[b + 2] - p[a + 2]
+      const u = p[c] - p[a],
+        v = p[c + 1] - p[a + 1],
+        w = p[c + 2] - p[a + 2]
+      const dx = y * w - z * v,
+        dy = z * u - x * w,
+        dz = x * v - y * u
+      total += p[a] * dx + p[a + 1] * dy + p[a + 2] * dz
+      n[a] += dx
+      n[b] += dx
+      n[c] += dx
+      n[a + 1] += dy
+      n[b + 1] += dy
+      n[c + 1] += dy
+      n[a + 2] += dz
+      n[b + 2] += dz
+      n[c + 2] += dz
+    }
+    const error = 6 * EDGE ** 3 - total
+    // Don't count displacement through the plate or the pressing surface.
+    let denom = 0
+    for (let i = 0; i < n.length; i += 3) {
+      if ((p[i + 1] <= 0 && n[i + 1] * error < 0) || (hold && p[i + 1] > 0.046 && n[i + 1] * error > 0))
+        n[i + 1] = 0
+      denom += n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]
+    }
+    const multiplier = error / (denom + 1e-9)
+    for (let i = 0; i < p.length; i++) p[i] += clamp(n[i] * multiplier, -0.0045, 0.0045)
+  }
+  private projectBounds(hold: boolean) {
+    const p = this.p
+    for (let i = 0; i < p.length; i += 3) {
+      const r2 = p[i] * p[i] + p[i + 2] * p[i + 2]
+      if (r2 > 0.154 ** 2) {
+        const f = 0.154 / Math.sqrt(r2)
+        p[i] *= f
+        p[i + 2] *= f
+      }
+      if (p[i + 1] < 0) p[i + 1] = 0
+      if (hold && p[i + 1] > 0.046) p[i + 1] -= 0.17 * Math.min(p[i + 1] - 0.046, 0.008)
+      p[i + 1] = Math.min(0.33, p[i + 1])
+    }
+  }
+  step() {
+    const dt = GEL_DT,
+      { p, v, previous, gravity } = this
+    const alpha = 32 * Math.exp(-0.042 * this.firmness)
+    previous.set(p)
+    let mx = 0,
+      my = 0,
+      mz = 0
+    for (let i = 0; i < p.length; i += 3) {
+      mx += v[i]
+      my += v[i + 1]
+      mz += v[i + 2]
+      p[i] += v[i] * dt
+      p[i + 1] += (v[i + 1] - dt * gravity) * dt
+      p[i + 2] += v[i + 2] * dt
+    }
+    const hold = this.squeeze > 0
+    this.squeeze = Math.max(0, this.squeeze - dt)
+    this.lambda.fill(0)
+    for (let k = 0; k < 3; k++) {
+      this.attract()
+      this.stretch(alpha)
+      this.volume(0.32 + alpha * 0.085)
+      this.projectBounds(hold)
+    }
+    this.preserveVolume(hold)
+    this.projectBounds(false)
+    // Internal damping acts relative to the mean velocity so it does not
+    // slow free fall. Coulomb-like sliding loss is confined to contact.
+    const drag = Math.exp(-this.damping * dt),
+      mean = (1 - drag) / NODE_COUNT
+    mx *= mean
+    my = (my - gravity * dt * NODE_COUNT) * mean
+    mz *= mean
+    for (let i = 0; i < p.length; i += 3) {
+      const ground = p[i + 1] === 0,
+        friction = ground ? 0.52 : 1
+      v[i] = clamp((((p[i] - previous[i]) * drag) / dt + mx) * friction, -2.8, 2.8)
+      v[i + 1] = ground
+        ? Math.max(0, -v[i + 1] * 0.05)
+        : clamp(((p[i + 1] - previous[i + 1]) * drag) / dt + my, -2.9, 2.9)
+      v[i + 2] = clamp((((p[i + 2] - previous[i + 2]) * drag) / dt + mz) * friction, -2.8, 2.8)
+    }
+    this.time += dt
+  }
+  // Root mean square axial strain on structural and shear links.
+  strain() {
+    const { p, links: l, lengths: r } = this
+    let s = 0
+    for (let k = 0; k < r.length; k++) {
+      const a = l[2 * k],
+        b = l[2 * k + 1]
+      const dx = p[a] - p[b],
+        dy = p[a + 1] - p[b + 1],
+        dz = p[a + 2] - p[b + 2]
+      s += (Math.sqrt(dx * dx + dy * dy + dz * dz) / r[k] - 1) ** 2
+    }
+    return 100 * Math.sqrt(s / r.length)
+  }
+  height() {
+    let y = 0
+    for (let i = 1; i < this.p.length; i += 3) y = Math.max(y, this.p[i])
+    return y * 100
+  }
+}

@@ -11,6 +11,7 @@ interface ControlsAPI {
   focus: (p: Vector3 | null) => void
   action: Action
   blocked: () => boolean
+  inWorkspace: () => boolean
 }
 const X = new Vector3(1, 0, 0),
   Y = new Vector3(0, 1, 0)
@@ -177,6 +178,7 @@ export class Controls {
       this.hit(e.clientX, e.clientY)
   }
   private key = (e: KeyboardEvent) => {
+    if (this.api.inWorkspace()) return
     if (desktop && ((e.ctrlKey && e.code === 'KeyS') || e.key === 'F11')) {
       e.preventDefault()
       if (!e.repeat) this.api.action(e.key === 'F11' ? 'full' : 'save')
@@ -192,7 +194,13 @@ export class Controls {
       return
     }
     if (this.api.blocked() || target.matches('input,select,textarea,summary')) return
-    if (e.key.toLowerCase() === 'g') this.api.action('gallery')
+    if (e.key.toLowerCase() === 'b') {
+      e.preventDefault()
+      this.api.action('bench')
+    } else if (e.code === 'KeyM') {
+      e.preventDefault()
+      this.api.action('matter')
+    } else if (e.key.toLowerCase() === 'g') this.api.action('gallery')
     else if (e.key.toLowerCase() === 'r') this.api.action('reset')
     else if (e.code === 'Space') {
       if (target.closest('button') && target.matches(':focus-visible')) return

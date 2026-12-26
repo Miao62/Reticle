@@ -33,6 +33,9 @@ export class Viewer {
   readonly scene = new T.Scene()
   private table!: Tables
   private pmrem!: T.WebGLRenderTarget
+  get environment() {
+    return this.pmrem.texture
+  }
   collection!: Collection
   pipeline!: Pipeline
   specimen!: T.Mesh<T.BufferGeometry, T.ShaderMaterial>

@@ -122,8 +122,40 @@ try {
   assert.equal(probe.hiddenFrames, 0)
   assert.equal(hide.revision, resume.revision)
   assert.ok(probe.frames > resume.frames)
+  // Exercise a running simulation through the same real tab switch.
+  await evaluate(`(()=>{
+    document.querySelector('[data-go="matter"]').click()
+    const m=window.museumApp.matter
+    const events=window.matterEvents=[]
+    document.addEventListener('visibilitychange', e => events.push({
+      hidden:document.hidden, trusted:e.isTrusted, frames:m.stage.frames, time:m.sim.time
+    }))
+  })()`)
+  for (let i = 0; i < 100; i++) {
+    if (await evaluate('window.museumApp.matter.sim.time>0.12')) break
+    await delay(60)
+  }
+  await send('Target.activateTarget', { targetId: other.targetId })
+  await delay(680)
+  assert.equal(await evaluate('document.visibilityState'), 'hidden')
+  await send('Target.activateTarget', { targetId })
+  await delay(460)
+  const matter = await evaluate(`({
+    events:window.matterEvents, frames:window.museumApp.matter.stage.frames,
+    time:window.museumApp.matter.sim.time
+  })`)
+  const [off, on] = matter.events
+  assert.deepEqual(
+    matter.events.map((e) => e.hidden),
+    [true, false]
+  )
+  assert(off.trusted && on.trusted && off.time > 0)
+  assert.equal(off.frames, on.frames)
+  assert.equal(off.time, on.time)
+  assert(matter.frames > on.frames && matter.time > on.time)
+  console.log('Matter visibility', JSON.stringify(matter))
   mkdirSync('artifacts', { recursive: true })
-  writeFileSync('artifacts/visibility.json', JSON.stringify({ start, away, probe }, null, 2) + '\n')
+  writeFileSync('artifacts/visibility.json', JSON.stringify({ start, away, probe, matter }, null, 2) + '\n')
 } finally {
   await send('Browser.close').catch(() => {})
   if (chrome.exitCode === null) {

@@ -1,0 +1,53 @@
+{
+  "format": "reticle.optical-bench",
+  "version": 1,
+  "model": "paraxial-thin-lens",
+  "name": "正负镜组 · 倒立放大",
+  "created": "2026-12-26T14:07:26.815Z",
+  "setup": {
+    "elements": [
+      {
+        "id": 1,
+        "x": 100,
+        "kind": "object",
+        "height": 56,
+        "target": "bars"
+      },
+      {
+        "id": 3,
+        "x": 500,
+        "kind": "convex",
+        "diameter": 116,
+        "f": 200
+      },
+      {
+        "id": 5,
+        "x": 650,
+        "kind": "iris",
+        "diameter": 52
+      },
+      {
+        "id": 4,
+        "x": 800,
+        "kind": "concave",
+        "diameter": 108,
+        "f": -300
+      },
+      {
+        "id": 2,
+        "x": 950,
+        "kind": "screen"
+      }
+    ],
+    "selected": 4,
+    "view": {
+      "yaw": 29,
+      "pitch": 20,
+      "zoom": 1,
+      "center": 500
+    },
+    "layout": "empty",
+    "rays": true,
+    "labels": true
+  }
+}

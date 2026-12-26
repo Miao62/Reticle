@@ -6,8 +6,8 @@
 202 RCDATA "WebView2Loader.dll"
 203 RCDATA "THIRD_PARTY.md"
 1 VERSIONINFO
- FILEVERSION 1,1,0,0
- PRODUCTVERSION 1,1,0,0
+ FILEVERSION 1,3,0,0
+ PRODUCTVERSION 1,3,0,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
  FILEOS 0x40004
@@ -19,8 +19,8 @@ BEGIN
   BEGIN
     VALUE "FileDescription", "Reticle · 分划\0"
     VALUE "ProductName", "Reticle\0"
-    VALUE "ProductVersion", "1.1.0\0"
-    VALUE "FileVersion", "1.1.0\0"
+    VALUE "ProductVersion", "1.3.0\0"
+    VALUE "FileVersion", "1.3.0\0"
     VALUE "InternalName", "Reticle\0"
     VALUE "OriginalFilename", "Reticle.exe\0"
   END

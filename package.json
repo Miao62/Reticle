@@ -1,6 +1,6 @@
 {
   "name": "reticle-optics",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -14,11 +14,20 @@
     "luts": "node scripts/generate-optical-luts.mjs",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:desktop": "pwsh -NoProfile -File scripts/desktop-qa/launch.ps1",
+    "benchmark:matter": "pwsh -NoProfile -File scripts/desktop-qa/launch.ps1 -Mode matter",
+    "test:matter": "npm run build && vitest run tests/matter.test.ts && playwright test tests/matter.spec.ts",
+    "benchmark:desktop": "pwsh -NoProfile -File scripts/desktop-qa/launch.ps1 -Mode profile",
     "test:software": "node scripts/software.mjs",
     "desktop": "npm run build && node scripts/desktop.mjs",
     "thumbnails": "npm run build && node scripts/thumbnails.mjs && npm run build",
+    "stress:matter": "node scripts/matter-stress.mjs",
+    "demo:matter": "node scripts/matter-preview.mjs",
     "demo": "node scripts/demo.mjs",
     "benchmark": "node scripts/benchmark.mjs",
+    "benchmark:bench": "node scripts/bench-performance.mjs",
+    "test:bench": "npm run build && playwright test tests/bench.spec.ts",
+    "compare:gallery": "node scripts/bench-regression.mjs",
     "inspect:engine": "node scripts/check-engine.mjs",
     "smoke": "node scripts/smoke.mjs",
     "test:visibility": "node scripts/visibility.mjs",

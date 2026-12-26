@@ -1,4 +1,10 @@
-# Reticle v1.1.0 测试记录
+# Reticle 测试记录
+
+[**v1.3.0 物态仿真、数值压力测试、桌面性能与原光学工作区回归**](MATTER_VERIFICATION.md)
+
+[**v1.2.0 光学实验台、原生窗口与 17 件标本的对照验证**](BENCH_VERIFICATION.md)
+
+以下是 v1.1.0 展馆的原始验证记录，保留当时的测试环境和数值。
 
 [返回首页](../README.md)　·　[光学笔记](OPTICS.md)
 

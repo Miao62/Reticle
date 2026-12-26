@@ -1,0 +1,21 @@
+{
+  "water": {
+    "seconds": 60.00000000002078,
+    "peakMm": 16.908368095755577
+  },
+  "wind": {
+    "seconds": 59.999999999997875,
+    "peakMps": 5.454521339878782,
+    "maxRmsDivergence": 1.4636264594448047,
+    "maxSectionMismatchMps": 2.264976499688487e-7
+  },
+  "gel": {
+    "seconds": 60.00000000002078,
+    "maxRmsPercent": 60.12727643750654
+  },
+  "tank": {
+    "seconds": 60.00000000002078,
+    "count": 2352,
+    "maxMeanMps": 1.8091487707359584
+  }
+}

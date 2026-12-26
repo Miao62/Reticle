@@ -1,0 +1,96 @@
+{
+  "width": 1427,
+  "height": 897,
+  "dpr": 2,
+  "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "exhibits": 17,
+  "qa": "undefined",
+  "memory": {
+    "gallery": {
+      "jsHeapMiB": 4.829,
+      "privateMiB": 606.26,
+      "gpuDedicatedMiB": 411.29,
+      "gpuSharedMiB": 3.95
+    },
+    "bench": {
+      "jsHeapMiB": 6.188,
+      "privateMiB": 1002.61,
+      "gpuDedicatedMiB": 759.48,
+      "gpuSharedMiB": 19.99
+    },
+    "benchIdle": {
+      "jsHeapMiB": 6.188,
+      "privateMiB": 995.18,
+      "gpuDedicatedMiB": 759.48,
+      "gpuSharedMiB": 19.99
+    },
+    "dragged": {
+      "jsHeapMiB": 6.993,
+      "privateMiB": 1148.7,
+      "gpuDedicatedMiB": 819.12,
+      "gpuSharedMiB": 9.31
+    },
+    "draggedIdle": {
+      "jsHeapMiB": 6.993,
+      "privateMiB": 794.24,
+      "gpuDedicatedMiB": 561.96,
+      "gpuSharedMiB": 6.86
+    },
+    "sixRoundtrips": {
+      "jsHeapMiB": 7.01,
+      "privateMiB": 1122.45,
+      "gpuDedicatedMiB": 826.81,
+      "gpuSharedMiB": 10.62
+    },
+    "returned": {
+      "jsHeapMiB": 7.03,
+      "privateMiB": 988.97,
+      "gpuDedicatedMiB": 517.79,
+      "gpuSharedMiB": 9.41
+    },
+    "returnedIdle": {
+      "jsHeapMiB": 7.03,
+      "privateMiB": 755.74,
+      "gpuDedicatedMiB": 516.79,
+      "gpuSharedMiB": 9.04
+    }
+  },
+  "drag": {
+    "received": 180,
+    "readoutIntervalMs": {
+      "count": 179,
+      "median": 6.2,
+      "p95": 7.1,
+      "max": 12.5
+    },
+    "trustedPointerToReadoutMs": {
+      "count": 180,
+      "median": 1.1,
+      "p95": 1.7,
+      "max": 2.3
+    },
+    "trustedPointerToNextRafMs": {
+      "count": 180,
+      "median": 6.4,
+      "p95": 6.6,
+      "max": 10.3
+    }
+  },
+  "timestamp": "2026-12-26T14:04:37.256Z",
+  "openToReadoutMs": 366.90000000037253,
+  "twoRafSwitchMs": {
+    "gallery": {
+      "count": 6,
+      "median": 5.4,
+      "p95": 5.9,
+      "max": 5.9
+    },
+    "bench": {
+      "count": 6,
+      "median": 6.6,
+      "p95": 8,
+      "max": 8
+    }
+  }
+}

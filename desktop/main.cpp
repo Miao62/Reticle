@@ -1,6 +1,6 @@
 // Win32 x64 host for the offline optical exhibit. No local server or browser tab.
-// All navigation is restricted to the one bundled resource; messages carry
-// fixed commands only. The native Save dialog alone selects the PNG path.
+// All navigation is restricted to the one bundled document. Only native
+// dialogs choose output paths, including for bounded experiment JSON.
 #define NOMINMAX
 #define UNICODE
 #define _UNICODE
@@ -25,7 +25,7 @@
 namespace {
 constexpr wchar_t title[]=L"Reticle  ·  分划";
 constexpr wchar_t origin[]=L"https://reticle.invalid/";
-constexpr UINT Save=WM_APP+1, Fullscreen=WM_APP+2, Fault=WM_APP+3, ChoosePath=WM_APP+4;
+constexpr UINT Save=WM_APP+1, Fullscreen=WM_APP+2, Fault=WM_APP+3, ChoosePath=WM_APP+4, ExportBench=WM_APP+5;
 constexpr UINT_PTR StartupTimer=81;
 HWND frame=nullptr;
 HINSTANCE instance=nullptr;
@@ -217,6 +217,58 @@ void takePicture(){
     if(FAILED(hr))saveFinished(hr);
 }
 
+std::string pendingExperiment;
+void queueExperiment(LPCWSTR payload){
+    if(!view||!ready||saving||!pendingExperiment.empty())return;
+    constexpr size_t cap=64*1024;
+    const size_t length=wcsnlen(payload,cap+1);
+    if(length<2||length>cap||payload[0]!=L'{'||payload[length-1]!=L'}'){
+        view->PostWebMessageAsString(L"bench-failed");
+        return;
+    }
+    const int size=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,payload,
+        static_cast<int>(length),nullptr,0,nullptr,nullptr);
+    if(size<=0||size>static_cast<int>(cap)){
+        view->PostWebMessageAsString(L"bench-failed");
+        return;
+    }
+    pendingExperiment.resize(size);
+    if(WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,payload,static_cast<int>(length),
+         pendingExperiment.data(),size,nullptr,nullptr)!=size || !PostMessageW(frame,ExportBench,0,0)){
+        pendingExperiment.clear();
+        view->PostWebMessageAsString(L"bench-failed");
+    }
+}
+void exportExperiment(){
+    std::string json;
+    json.swap(pendingExperiment);
+    if(!view||!frame||json.empty()||saving)return;
+    saving=true;
+    SYSTEMTIME t{};
+    GetLocalTime(&t);
+    wchar_t path[32768]{};
+    swprintf_s(path,L"Reticle-Bench-%04u%02u%02u-%02u%02u%02u.json",
+        t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+    OPENFILENAMEW dlg{sizeof(dlg)};
+    dlg.hwndOwner=frame;
+    dlg.lpstrTitle=L"导出实验快照";
+    dlg.lpstrFile=path;
+    dlg.nMaxFile=32768;
+    dlg.lpstrFilter=L"Reticle 实验快照 (*.json)\0*.json\0\0";
+    dlg.lpstrDefExt=L"json";
+    dlg.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_EXPLORER|OFN_DONTADDTORECENT;
+    if(GetSaveFileNameW(&dlg)){
+        bool ok=false;
+        if(!_wcsicmp(PathFindExtensionW(path),L".json")){
+            File file{CreateFileW(path,GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr)};
+            DWORD wrote=0;
+            ok=file&&WriteFile(file.h,json.data(),static_cast<DWORD>(json.size()),&wrote,nullptr)&&wrote==json.size();
+        }
+        if(view)view->PostWebMessageAsString(ok?L"bench-saved":L"bench-failed");
+    }else if(CommDlgExtendedError()&&view)view->PostWebMessageAsString(L"bench-failed");
+    saving=false;
+}
+
 bool trusted(LPCWSTR url){ return url && wcscmp(url,origin)==0; }
 HRESULT navigation(ICoreWebView2*,ICoreWebView2NavigationStartingEventArgs* args){
     LPWSTR url=nullptr;
@@ -265,6 +317,7 @@ HRESULT message(ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* args){
        SUCCEEDED(args->TryGetWebMessageAsString(&text))&&text){
         if(!wcscmp(text,L"save"))PostMessageW(frame,Save,0,0);
         else if(!wcscmp(text,L"full"))PostMessageW(frame,Fullscreen,0,0);
+        else if(!wcsncmp(text,L"bench-save:",11))queueExperiment(text+11);
     }
     CoTaskMemFree(url);
     CoTaskMemFree(text);
@@ -392,6 +445,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         break;
     case Fullscreen:toggleFull();return 0;
     case Save:takePicture();return 0;
+    case ExportBench:exportExperiment();return 0;
     case ChoosePath:saveFinished(static_cast<HRESULT>(wp));return 0;
     case WM_TIMER:
         if(wp==StartupTimer&&!ready)return fail(HRESULT_FROM_WIN32(ERROR_TIMEOUT));

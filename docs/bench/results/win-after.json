@@ -1,0 +1,96 @@
+{
+  "width": 1427,
+  "height": 897,
+  "dpr": 2,
+  "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "exhibits": 17,
+  "qa": "undefined",
+  "memory": {
+    "gallery": {
+      "jsHeapMiB": 4.828,
+      "privateMiB": 608.31,
+      "gpuDedicatedMiB": 411.25,
+      "gpuSharedMiB": 3.8
+    },
+    "bench": {
+      "jsHeapMiB": 6.19,
+      "privateMiB": 1005.71,
+      "gpuDedicatedMiB": 759.45,
+      "gpuSharedMiB": 19.7
+    },
+    "benchIdle": {
+      "jsHeapMiB": 6.19,
+      "privateMiB": 722.53,
+      "gpuDedicatedMiB": 494.61,
+      "gpuSharedMiB": 11.11
+    },
+    "dragged": {
+      "jsHeapMiB": 6.995,
+      "privateMiB": 951.18,
+      "gpuDedicatedMiB": 613.58,
+      "gpuSharedMiB": 8.34
+    },
+    "draggedIdle": {
+      "jsHeapMiB": 6.995,
+      "privateMiB": 592.02,
+      "gpuDedicatedMiB": 356.47,
+      "gpuSharedMiB": 6.75
+    },
+    "sixRoundtrips": {
+      "jsHeapMiB": 7.013,
+      "privateMiB": 1122.14,
+      "gpuDedicatedMiB": 614.38,
+      "gpuSharedMiB": 9.87
+    },
+    "returned": {
+      "jsHeapMiB": 7.033,
+      "privateMiB": 1019.65,
+      "gpuDedicatedMiB": 524.55,
+      "gpuSharedMiB": 8.55
+    },
+    "returnedIdle": {
+      "jsHeapMiB": 7.033,
+      "privateMiB": 773.07,
+      "gpuDedicatedMiB": 523.05,
+      "gpuSharedMiB": 8.35
+    }
+  },
+  "drag": {
+    "received": 180,
+    "readoutIntervalMs": {
+      "count": 179,
+      "median": 6.3,
+      "p95": 12.4,
+      "max": 40.9
+    },
+    "trustedPointerToReadoutMs": {
+      "count": 180,
+      "median": 1.3,
+      "p95": 1.9,
+      "max": 2.4
+    },
+    "trustedPointerToNextRafMs": {
+      "count": 180,
+      "median": 6.4,
+      "p95": 6.7,
+      "max": 41
+    }
+  },
+  "timestamp": "2026-12-26T14:05:14.757Z",
+  "openToReadoutMs": 414,
+  "twoRafSwitchMs": {
+    "gallery": {
+      "count": 6,
+      "median": 4.5,
+      "p95": 13.4,
+      "max": 13.4
+    },
+    "bench": {
+      "count": 6,
+      "median": 5.9,
+      "p95": 6.8,
+      "max": 6.8
+    }
+  }
+}

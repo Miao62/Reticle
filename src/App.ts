@@ -2,6 +2,8 @@ import { Vector3 } from 'three'
 import { State, clamp, smooth } from './state'
 import type { LampMode } from './state'
 import { Viewer } from './render/renderer'
+import { MatterWorkspace } from './matter/workspace'
+import { Workspace } from './bench/workspace'
 import { Controls } from './controls'
 import { UI } from './ui'
 import { metalIds, lensIds, crystalIds } from './catalog'
@@ -12,6 +14,11 @@ type Tween = { key: string; from: number; to: number; time: number; start: numbe
 export class App {
   readonly state = new State()
   readonly viewer: Viewer
+  bench?: Workspace
+  matter?: MatterWorkspace
+  private get workspace() {
+    return this.matter?.active ? this.matter : this.bench?.active ? this.bench : undefined
+  }
   ui!: UI
   controls!: Controls
   private raf = 0
@@ -44,7 +51,8 @@ export class App {
       action: this.action,
       invalidate: this.invalidate,
       focus: this.focus,
-      blocked: () => this.ui.drawer || this.ui.gallery
+      blocked: () => this.ui.drawer || this.ui.gallery || !!this.workspace,
+      inWorkspace: () => !!this.workspace
     })
     this.resize()
     this.resizeObserver = new ResizeObserver(() => {
@@ -104,10 +112,12 @@ export class App {
   private resize = () => {
     this.viewer.portraitBand = this.ui.portraitBand()
     this.viewer.resize(this.state, innerWidth, innerHeight)
+    if (this.workspace) return this.workspace.resize()
     this.invalidate()
   }
   private visibility = () => {
     this.watchQuietViewport()
+    if (this.workspace) return this.workspace.visibility()
     if (document.hidden) {
       cancelAnimationFrame(this.raf)
       clearTimeout(this.wake)
@@ -155,11 +165,12 @@ export class App {
   private schedule = () => {
     clearTimeout(this.wake)
     this.wake = 0
-    if (!this.dead && !this.raf && !document.hidden) this.raf = requestAnimationFrame(this.tick)
+    if (!this.dead && !this.workspace && !this.raf && !document.hidden)
+      this.raf = requestAnimationFrame(this.tick)
   }
   private tick = (now: number) => {
     this.raf = 0
-    if (document.hidden || this.dead) return
+    if (document.hidden || this.dead || this.workspace) return
     const s = this.state
     const dt = this.frameAt ? clamp((now - this.frameAt) / 1000, 0, 0.07) : 1 / 60
     this.frameAt = now
@@ -373,6 +384,26 @@ export class App {
   private action = (name: string, v = 0) => {
     const s = this.state
     this.stop()
+    if (name === 'bench' || name === 'matter') {
+      if (this.ui.gallery || this.ui.drawer) return
+      const enter = (dest?: 'bench' | 'matter') => {
+        if (dest) return this.action(dest)
+        this.frameAt = 0
+        this.resize()
+        this.viewer.r.domElement.focus({ preventScroll: true })
+      }
+      cancelAnimationFrame(this.raf)
+      clearTimeout(this.wake)
+      this.raf = this.wake = 0
+      if (name === 'bench') {
+        this.bench ??= new Workspace(this.viewer, enter)
+        this.bench.open()
+      } else {
+        this.matter ??= new MatterWorkspace(this.viewer, enter)
+        this.matter.open()
+      }
+      return
+    }
     if (name === 'escape') {
       if (this.ui.gallery) name = 'gallery'
       else if (this.ui.drawer) name = 'archive'
@@ -605,6 +636,8 @@ export class App {
     this.displayQuery?.removeEventListener('change', this.dprChanged)
     document.removeEventListener('visibilitychange', this.visibility)
     this.viewer.r.domElement.removeEventListener('webglcontextlost', this.lost)
+    this.matter?.dispose()
+    this.bench?.dispose()
     this.controls.dispose()
     this.ui.dispose()
     this.viewer.dispose()

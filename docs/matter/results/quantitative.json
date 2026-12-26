@@ -1,0 +1,110 @@
+{
+  "wave": [
+    {
+      "depthMm": 12,
+      "timeSec": 0.48333333333333334,
+      "maxAbsErrorMm": 0.005668289609478183
+    },
+    {
+      "depthMm": 32,
+      "timeSec": 0.48333333333333334,
+      "maxAbsErrorMm": 0.011998196875236511
+    },
+    {
+      "depthMm": 60,
+      "timeSec": 0.48333333333333334,
+      "maxAbsErrorMm": 0.015513592836949086
+    }
+  ],
+  "press": [
+    {
+      "label": "localOnly",
+      "firmness": 46,
+      "minFraction": 0.8660859806534059,
+      "maxFraction": 1.0004883643669262,
+      "minimumSignedTetFraction": 0.3870275623198749,
+      "worstPct": 13.391401934659408
+    },
+    {
+      "label": "final",
+      "firmness": 1,
+      "minFraction": 0.991272031619468,
+      "maxFraction": 1.0004983524437894,
+      "minimumSignedTetFraction": 0.4113548983766243,
+      "worstPct": 0.8727968380532025
+    },
+    {
+      "label": "final",
+      "firmness": 20,
+      "minFraction": 0.9959028830711651,
+      "maxFraction": 1.0016339523914133,
+      "minimumSignedTetFraction": 0.24380744667212587,
+      "worstPct": 0.4097116928834854
+    },
+    {
+      "label": "final",
+      "firmness": 46,
+      "minFraction": 0.9969397126165112,
+      "maxFraction": 1.003543192592356,
+      "minimumSignedTetFraction": 0.31911710842605173,
+      "worstPct": 0.3543192592355915
+    },
+    {
+      "label": "final",
+      "firmness": 90,
+      "minFraction": 0.9999893777910451,
+      "maxFraction": 1.0023251446049835,
+      "minimumSignedTetFraction": 0.6086968442885036,
+      "worstPct": 0.23251446049834534
+    },
+    {
+      "label": "final",
+      "firmness": 100,
+      "minFraction": 0.999997912673541,
+      "maxFraction": 1.0018077280048745,
+      "minimumSignedTetFraction": 0.6399784942110293,
+      "worstPct": 0.18077280048744981
+    }
+  ],
+  "air": [
+    {
+      "shape": "circle",
+      "rmsDivPerSecBefore": 0.9746096228093015,
+      "rmsDivPerSecAfter": 0.14484656441808255
+    },
+    {
+      "shape": "wing",
+      "rmsDivPerSecBefore": 0.8933114931786966,
+      "rmsDivPerSecAfter": 0.2362752494556188
+    },
+    {
+      "shape": "none",
+      "rmsDivPerSecBefore": 0.8168325891762496,
+      "rmsDivPerSecAfter": 0.10755924637282417
+    }
+  ],
+  "isolatedParticle": {
+    "timeSec": 0.15,
+    "heightCm": 24.709863662719727,
+    "referenceCm": 24.96375,
+    "deltaCm": -0.25388633728027443
+  },
+  "timing": {
+    "cpu": {
+      "stepCount": 150,
+      "meanCpuMs": 6.16,
+      "p95CpuMs": 7,
+      "inkMeanCpuMs": 4.13,
+      "inkP95CpuMs": 4.8,
+      "estimatedTargetMiB": 52.332916259765625
+    },
+    "gpu": {
+      "stepCount": 150,
+      "meanCpuMs": 2.01,
+      "p95CpuMs": 2.4,
+      "inkMeanCpuMs": 0.1,
+      "inkP95CpuMs": 0.2,
+      "estimatedTargetMiB": 57.870025634765625
+    }
+  }
+}

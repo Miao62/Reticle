@@ -4,10 +4,8 @@ import type { Lens } from '../optics/bench.ts'
 
 /** Two spherical segments or planes joined by a ground cylindrical edge.
  * The normals are analytic, including the pole and apex of the concave face. */
-export function optic(l: Lens) {
-  const b = new Builder(),
-    N = 320,
-    rows = 56
+export function optic(l: Lens, N = 320, rows = 56) {
+  const b = new Builder()
   function ring(r: number, y: number, R: number, face: number) {
     const offset = b.zone.length
     for (let j = 0; j < N; j++) {

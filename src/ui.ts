@@ -231,7 +231,7 @@ function archive(s: State) {
        .map(([a, b]) => line(a, b))
        .join('')}</dl>
    </details>
-   <details><summary>关于分划与第三方声明 ${svg('chevron', 16)}</summary><p>Reticle · 分划　v1.1.0<br>物质与光的交互式数字博物馆</p><pre class="notices"></pre></details>
+   <details><summary>关于分划与第三方声明 ${svg('chevron', 16)}</summary><p>Reticle · 分划　v1.3.0<br>物质与光的交互式数字博物馆</p><pre class="notices"></pre></details>
    <div class="end-note">Reticle &nbsp; · &nbsp; An Optical Study of Matter</div>
   </div>
  </aside>`
@@ -360,6 +360,8 @@ export class UI {
     <header>
       <button class="wordmark" data-go="reset" aria-label="Reticle · 分划 · 复位" title="复位 (R)"><img class="brand-mark" src="${mark}" width="39" height="39" alt=""><span>Reticle</span><i></i><b>分划</b></button>
       <div class="tools">
+        <button class="tool open-bench" data-go="bench" title="光学实验台 (B)" aria-label="光学实验台">${svg('bench',20)}<span>实验台</span></button>
+        <button class="tool open-bench open-matter" data-go="matter" title="物态仿真 (M)" aria-label="物态仿真">${svg('matter',20)}<span>物态仿真</span></button>
         <button class="tool browse" data-go="gallery" title="标本图鉴 (G)" aria-label="标本图鉴">${svg('gallery', 18)}<span>图鉴</span></button>
         <div class="lighting" aria-label="光照模式">${buttons}</div>
         <span class="divider"></span>

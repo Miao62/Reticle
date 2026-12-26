@@ -144,8 +144,14 @@ export class Pipeline {
     await r.readRenderTargetPixelsAsync(t, x, y, width, height, buf)
     return Float32Array.from(buf, T.DataUtils.fromHalfFloat)
   }
-  dispose() {
+  // The bench shares the WebGL context but never samples the museum HDR
+  // history. Three re-allocates these targets lazily on the next museum draw.
+  releaseTargets() {
+    this.reset(-1)
     for (const rt of [this.source, this.ping, this.pong, this.bright]) rt.dispose()
+  }
+  dispose() {
+    this.releaseTargets()
     for (const m of [this.sum, this.threshold, this.display]) m.dispose()
     this.quad.geometry.dispose()
   }

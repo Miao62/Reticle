@@ -6,8 +6,10 @@
 <p align="center"><em>An Optical Study of Matter</em></p>
 
 <p align="center">
-  <a href="https://github.com/Miao62/Reticle/releases/download/v1.1.0/Reticle.exe"><b>下载 Windows x64 应用</b></a>　·　
-  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.1.0">v1.1.0 发布说明</a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/download/v1.3.0/Reticle.exe"><b>下载 Windows x64 版 v1.3.0</b></a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.3.0">发布说明</a>　·　
+  <a href="docs/MATTER.md">物态仿真</a>　·　
+  <a href="docs/BENCH.md">光学实验台</a>　·　
   <a href="docs/OPTICS.md">光学笔记</a>　·　
   <a href="docs/VERIFICATION.md">测试记录</a>
 </p>
@@ -16,15 +18,43 @@
 
 把一束白光扫过硅晶圆，看彩带沿芯片阵列移动。转动一颗蓝宝石，观察相邻的刻面怎样由亮蓝变成深蓝。再把一张字母靶放到透镜下方，慢慢拉远，直到字母倒过来。
 
-**Reticle 是一座可离线使用的三维光学展台。** 17 件标本都有独立实验。可以旋转、扫光、微距观察，也可以让两件标本共用同一组操作。上方动图由程序逐帧渲染，下方截图取自 Windows 桌面版。
+**Reticle 是一座可离线使用的三维实验室。** 观察 17 件标本及各自的实验，在一米长的光学导轨上自由搭建光路，或给水、空气和果冻施加扰动。动图由程序逐帧渲染，静态截图取自 Windows 桌面版。
+
+## Matter Lab · 物态仿真
+
+![由程序实际运行画面拼成的动图，左上为双波源，右上为溃坝，左下为圆柱绕流，右下为可提起的果冻](docs/matter/motion.webp)
+
+按 **M** 打开「物态仿真」。把静水深度从 16 mm 调到 36 mm，看看一圈波纹要多久才能抵达槽壁。切换到「流体水箱」，点一次「溃坝」，然后用鼠标逆着水流拖动。
+
+| 流体水箱 | 风洞绕流 |
+| --- | --- |
+| ![打开水闸后粒子形成自由表面](docs/matter/dam.png) | ![圆柱背后的金色烟迹随尾流翻卷](docs/matter/tracer.png) |
+| 点「持续晃动」再打开粒子视图，观察水花从哪里来。 | 把圆柱拖到一边，切换涡量视图，辨别尾流的旋转方向。 |
+
+| 果冻受压 | 提起再释放 |
+| --- | --- |
+| ![按压使红色果冻向两侧鼓起](docs/matter/press.png) | ![拖动果冻的一侧，提起并离开平台](docs/matter/lift.png) |
+| 调低硬度，点击「按压」观察高度与应变。 | 捏住果冻上缘向上拖。松开后调低阻尼，观察余振。 |
+
+按空格暂停，用句点键逐步推进。**P** 开启悬停测量，**I** 收起面板。右侧曲线记录最近四秒的仿真数据。三种介质由四组数值模型实时驱动，水箱与空气使用二维计算域，果冻使用三维节点网络。
+
+[四个实验与物理近似](docs/MATTER.md)　·　[数值验证和桌面实测](docs/MATTER_VERIFICATION.md)
+
+## Optical Bench · 光学实验台
+
+![在同一条导轨上组合正透镜、光阑与负透镜，右侧屏幕接收到倒立的线对靶](docs/bench/custom.png)
+
+按 **B** 切换工作区。先选「凸透镜成像」，把物距从 400 mm 缩到 200 mm，再移到焦距以内。观察光束何时平行、实像何时消失，以及虚像为何无法投到屏上。点左上角的实验名可切换到双透镜组合、光阑实验或空白实验台。
+
+[实验台操作及模型](docs/BENCH.md)　·　[上图可导入的实验快照](docs/bench/positive-negative.json)　·　[实验台验证记录](docs/BENCH_VERIFICATION.md)
 
 ## 第一次打开
 
-1. 下载 [Reticle.exe](https://github.com/Miao62/Reticle/releases/download/v1.1.0/Reticle.exe)，放在任意可访问的文件夹。应用免安装，无需管理员权限。
+1. 从 [v1.3.0 发布页](https://github.com/Miao62/Reticle/releases/tag/v1.3.0) 下载 **Reticle.exe**，将它放到想保留的文件夹。应用免安装，无需管理员权限。也可以按下文从源码构建。
 2. 使用 64 位 Windows 10 或 11，需要 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/) 和支持 WebGL 2、浮点颜色附件的显卡驱动。缺少运行时可从微软页面安装 x64 版。日常使用无需安装 Node.js。
-3. 双击启动。按 `G` 打开图鉴，选中标本后按空格进入实验。按 `F11` 全屏，按 `Ctrl + S` 将当前画面保存为 PNG。
+3. 双击启动。按 `M` 进入物态仿真，按 `B` 打开光学实验台。在展馆按 `G` 打开图鉴，选中标本后按空格进入实验。`F11` 切换全屏，`Ctrl + S` 保存 PNG。
 
-此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在下载目录打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.1.0/SHA256SUMS.txt) 中的完整摘要核对。
+此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在程序所在文件夹打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.3.0/SHA256SUMS.txt) 核对。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
@@ -82,13 +112,14 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
 | `1`–`9` · `0` · `Shift + 1`–`Shift + 8` | 对应 01–09、10、10–17 号标本 |
 | 空格 · `Esc` · `R` | 开关实验、逐层退出、复位当前展品 |
 | 「材料档案」 | 阅读标本数据与观察提示，调整曝光、色调映射、辉光和采样质量 |
+| `B` · `M` | 打开光学实验台、物态仿真，再按同一快捷键返回展馆 |
 | `F11` · `Ctrl + S` | 切换全屏、保存包含界面的 PNG 截图 |
 
 ## 本地运行与隐私
 
 桌面窗口由 Win32 创建，WebView2 在窗口内运行 Three.js 与 GLSL。界面、着色器、缩略图和光学表都封装在 EXE 内，应用不启动本机服务器，不需要账号，也没有内置分析上报。运行时本身的更新与数据行为由 Microsoft 和系统设置管理。
 
-首次启动会在 `%LOCALAPPDATA%\Reticle` 写入版本化的微软加载器及 WebView2 本地配置。截图只在你选择保存后写入指定路径。退出应用后，可删除 EXE 和该专用目录来移除应用及缓存。保存在其他位置的截图不受影响。
+首次启动会在 `%LOCALAPPDATA%\Reticle` 写入版本化的微软加载器及 WebView2 本地配置。光学实验台快照保存在这个用户配置中。物态仿真的各组参数和进度只保留至本次关闭程序。卸载或清除本地配置前，先把要保留的实验导出为 JSON。截图和 JSON 文件由系统保存对话框选择路径。保存在其他位置的文件会在移除应用后保留。
 
 ## 从源码构建
 
@@ -101,6 +132,7 @@ npm run desktop
 
 成品位于 `release\Reticle.exe`。首次构建会下载固定版本的 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50) 并校验 SHA-256。若已经下载对应的 `.nupkg`，可先将 `WEBVIEW2_SDK_PACKAGE` 环境变量设为该文件路径。`npm run dev` 用于调试渲染和界面，原生全屏与保存功能在桌面版中提供。
 
+- [物态仿真](docs/MATTER.md) 介绍浅水波、粒子流体、风洞和软体的交互与计算模型。
 - [光学笔记与全套标本](docs/OPTICS.md) 说明模型、数据和实验边界。
 - [测试与复现](docs/VERIFICATION.md) 记录自动检查、性能条件和已验证的平台。
 - [数值来源](data/README.md) 和 [第三方许可](THIRD_PARTY.md) 列出光学数据、Three.js 和 WebView2 的出处与许可。

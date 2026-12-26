@@ -6,7 +6,9 @@ const task = spawnSync(
     'test',
     'optical.spec.ts',
     'showcase.spec.ts',
-    'extension.spec.ts'
+    'extension.spec.ts',
+    'bench.spec.ts',
+    'matter.spec.ts'
   ],
   {
     stdio: 'inherit',
