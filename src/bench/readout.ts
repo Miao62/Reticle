@@ -1,4 +1,4 @@
-import { isLens, isPupil, layouts, titles, guidance, names, bounds, tenth } from './model'
+import { isLens, isPupil, layouts, titles, english, targets, homeView, names, bounds, tenth } from './model'
 import type { Setup, ElementSpec, OpticsKey } from './model'
 import type { Reading } from './optics'
 import type { Stage } from './stage'
@@ -27,12 +27,12 @@ function classification(r: Reading) {
   ].join(' · ')
 }
 function status(r: Reading) {
-  if (!r.object) return ['未照明', '请先添加物体', 'idle']
+  if (!r.object) return ['未照明', '无光源', 'idle']
   if (!r.screen) return ['未接入', '未放置成像屏', 'idle']
-  if (r.invalidOrder) return ['光路中断', '请将屏放在物体右侧', 'idle']
+  if (r.invalidOrder) return ['光路中断', '屏面位于物面之前', 'idle']
   if (!r.cone) return ['无通光', '光阑已闭合', 'idle']
-  if (!r.last) return ['无镜组', '请在物屏间添加透镜', 'idle']
-  if (r.kind === 'virtual') return ['虚像', '虚像无法投到屏上', 'virtual']
+  if (!r.last) return ['无镜组', '光路中无透镜', 'idle']
+  if (r.kind === 'virtual') return ['虚像', '无可承接的实像', 'virtual']
   if (r.kind === 'infinite') return ['平行出射', '像在无穷远', 'virtual']
   if (r.kind === 'coincident') return ['共面', '像与末片透镜重合', 'idle']
   if (!r.transmit) return ['超出范围', '请减少镜片或调整间距', 'idle']
@@ -47,13 +47,13 @@ export function focusNote(r: Reading) {
   return '像面附近有支架，或移动会改变有效光路'
 }
 function info(p: ElementSpec | undefined, r: Reading) {
-  if (!p) return '选择元件后可在这里输入精确参数。'
-  if (isPupil(p) && !r.pupils.includes(p)) return '该元件位于有效光路之外。光从物体向右传播，止于成像屏。'
-  if (p.kind === 'iris') return '调节通光直径，比较弥散斑和轴上通光率。'
+  if (!p) return '未选中元件'
+  if (isPupil(p) && !r.pupils.includes(p)) return '位于物面与成像屏之间的光路之外。'
+  if (p.kind === 'iris') return '孔径为光阑的通光直径。'
   if (p.kind === 'object') return '物距从物面量至第一片透镜。'
   if (p.kind === 'screen') return '屏面 168 × 118 mm。' + focusNote(r) + '。'
   if (r.lenses.length > 1) return '焦距读数为镜组等效焦距，像距从最后一片透镜量起。'
-  return '拖动镜架或光路图，单击数值可编辑。'
+  return ''
 }
 export class Readout {
   private labels = new Map<number, HTMLButtonElement>()
@@ -85,6 +85,7 @@ export class Readout {
     }
     if (name !== this.current || !name) {
       this.el('#ob-part').innerHTML = p ? glyph(p.kind, 19) + names[p.kind] : '元件参数'
+      this.text('#ob-adjust', p ? '调节' + names[p.kind] : '元件调节')
       this.current = name
     }
     this.el<HTMLButtonElement>('[data-ob="remove"]').disabled = !p
@@ -108,15 +109,14 @@ export class Readout {
       slider.style.setProperty('--fill', (((value - lo) * 100) / (hi - lo || 1)).toFixed(3) + '%')
     }
     this.el('.ob-pattern').hidden = p?.kind !== 'object'
-    if (p?.kind === 'object')
-      for (const k of ['letter', 'arrow', 'bars']) this.pressed(`[data-pattern="${k}"]`, k === p.target)
+    if (p?.kind === 'object') for (const k of targets) this.pressed(`[data-pattern="${k}"]`, k === p.target)
     this.text('#ob-hint', info(p, r))
   }
   view(s: Setup) {
     this.pressed('[data-ob="rays"]', s.rays)
     this.pressed('[data-ob="labels"]', s.labels)
     for (const [key, yaw, pitch] of [
-      ['home', 29, 20],
+      ['home', homeView().yaw, homeView().pitch],
       ['front', 0, 0],
       ['top', 0, 89.5]
     ] as const)
@@ -124,11 +124,10 @@ export class Readout {
   }
   render(s: Setup, r: Reading) {
     this.text('#ob-name', titles[s.layout])
+    this.text('#ob-guide', english[s.layout])
     this.text(
-      '#ob-guide',
-      s.layout === 'empty' && s.elements.length
-        ? '拖动元件调整光路，选中后可精确输入参数。'
-        : guidance[s.layout]
+      '#ob-caption',
+      r.last ? 'f  ' + fmt(r.efl) + ' mm  ·  ' + fmt(r.m, 2, true) + '×' : '近轴薄透镜'
     )
     this.text('#ob-code', s.layout === 'empty' ? '00' : '0' + (layouts.indexOf(s.layout) + 1))
     for (const l of layouts) this.pressed(`[data-layout="${l}"]`, l === s.layout)

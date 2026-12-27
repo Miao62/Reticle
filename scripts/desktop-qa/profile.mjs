@@ -85,6 +85,10 @@ export async function record(browser, p, info) {
   await memory('bench')
   await p.waitForTimeout(3100)
   await memory('benchIdle')
+  await p.locator('[data-ob=labels]').click()
+  await p.locator('[data-ob=adjust]').click()
+  await p.locator('[data-ob=plot]').click()
+  await p.waitForTimeout(450)
   const lens = p.locator('.ob-labels [data-piece="2"]')
   const box = await lens.boundingBox()
   const x = box.x + box.width / 2,
@@ -94,12 +98,12 @@ export async function record(browser, p, info) {
   await p.mouse.move(x + 20, y, { steps: 12 })
   await p.evaluate(() => {
     const input = document.querySelector('[data-piece="2"] small')
-    const q = (window.report = { arrivals: [], durations: [], next: [], inputCount: 0 })
+    const q = (window.report = { arrivals: [], durations: [], next: [], inputs: [] })
     let start = 0
     const event = (e) => {
       if (e.isTrusted && e.buttons === 1) {
         start = performance.now()
-        q.inputCount++
+        q.inputs.push(start)
       }
     }
     const obs = new MutationObserver(() => {
@@ -131,7 +135,8 @@ export async function record(browser, p, info) {
   assert(q.arrivals.length >= 120)
   const intervals = q.arrivals.slice(1).map((a, i) => a - q.arrivals[i])
   output.drag = {
-    received: q.inputCount,
+    received: q.inputs.length,
+    inputIntervalMs: stats(q.inputs.slice(1).map((a, i) => a - q.inputs[i])),
     readoutIntervalMs: stats(intervals),
     trustedPointerToReadoutMs: stats(q.durations),
     trustedPointerToNextRafMs: stats(q.next)

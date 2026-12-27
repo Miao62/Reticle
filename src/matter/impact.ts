@@ -13,6 +13,14 @@ const sizes = { water: [22, 28, 34, 40], tank: [22, 28, 34, 40], gel: [14, 18, 2
 const kicks = { water: [0, 0.72, 1.45, 2.3], tank: [0, 0.76, 1.54, 2.55], gel: [0, 0.64, 1.18, 2.62] }
 export const limit = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 
+// A smooth 90 ms descent, 90 ms hold and 160 ms return. Limit tool travel
+// to 6 cm so a press cannot teleport airborne pieces down to the tray.
+export function pressHeight(remaining: number, start: number, minimum: number) {
+  const progress = Math.min(1, (0.34 - remaining) / 0.09, remaining / 0.16)
+  const stroke = limit(start - minimum, 0, 0.06)
+  return start - stroke * progress * progress * (3 - 2 * progress)
+}
+
 // A fresh shot reuses the previous horizontal aim. The level is captured
 // while the ball is in the cradle, never changed in the middle of a flight.
 export class SteelBall {

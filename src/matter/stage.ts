@@ -103,19 +103,11 @@ export class MatterStage {
       offsetX = 0
     this.aim.set(0, 0, 0)
     if (mode === 'gel') {
-      const ball = this.sim.gel.ball
-      const visible = ball.visible
-      const t = visible && ball.hit ? Math.min(1, Math.max(0, (ball.sinceHit - 0.024) / 0.29)) : 0
-      const focus = visible ? 1 - t * t * (3 - 2 * t) : 0
-      const scattered = this.sim.gel.broken
-      const span = scattered ? 27.6 : 22.4
-      const side = Math.max(
-        (span + (28.5 - span) * focus) / Math.max(0.75, padding),
-        (scattered ? 34 : 21) / camera.aspect
-      )
-      distance = side / (2 * tan)
-      const base = scattered ? 3.63 : 5.65
-      this.aim.set(0, base + (10.03 - base) * focus, 0)
+      // Fixed reference frame: neither impact nor fracture moves the eye.
+      // Fit the cradle and the plate together even before a shot is armed.
+      const span = Math.max(27.5 / Math.max(0.75, padding), 33 / camera.aspect)
+      distance = span / (2 * tan)
+      this.aim.set(0, 9.35, 0)
     } else {
       const width = mode === 'tank' ? 95 : mode === 'water' ? 130 : mode === 'collision' ? 82 : 178,
         depth = mode === 'tank' ? 20 : mode === 'collision' ? 51 : 92

@@ -118,7 +118,7 @@ try {
   await p.waitForFunction(() => window.museumApp.matter.stage.frames > 1)
   await p.mouse.move(8, 8)
   // At 30 fps the base demo advances twice per frame. For impacts, the
-  // workspace clock applies its normal slow motion to each 1/30 s interval.
+  // preview explicitly selects a constant quarter-speed transport.
   await p.evaluate(() => {
     const a = window.museumApp.matter
     a.stop()
@@ -205,14 +205,13 @@ try {
                   s.tank.aim(-0.048)
                 }
               }
+              s.rate = 0.25
+              a.transport()
               a.bounds = a.screen.getBoundingClientRect()
             }
             if (f === 18) btn('fire')
             if (scene === 'break') {
-              // Keep the suspended sphere and the engraved plate in the
-              // same crop, then move in as the fragments drop.
-              s.view.zoom = 0.785 + 0.175 * ease((f - 26) / 42)
-              s.view.yaw = 30 - 37 * ease((f - 23) / 94)
+              s.view.zoom = 0.86
             }
             if (scene === 'rack') s.view.pitch = 42 + 20 * ease((f - 40) / 78)
             s.advance(1 / 30)

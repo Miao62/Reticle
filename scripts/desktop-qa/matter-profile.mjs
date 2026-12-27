@@ -131,6 +131,60 @@ export async function profileMatter(p, output, memory, stats) {
   await watch('repeatBreak', 120)
   await begin()
   await watch('settledPieces', 180)
+  // Sample the actual seconds displayed by the production executable, from
+  // the first animation frame after launch to well beyond the old auto-slow
+  // interval. No access to simulator internals or synthetic stepping.
+  output.transport = []
+  for (const rate of [1, 0.5, 0.25]) {
+    await cmd('restore')
+    await pick('3')
+    await p.locator('[data-rate="' + rate + '"]').click()
+    await p.waitForTimeout(310)
+    await p.evaluate(() => {
+      const button = document.querySelector('[data-ml=fire]')
+      button.addEventListener(
+        'click',
+        () => {
+          const time = document.querySelector('.ml-controls time')
+          const read = () => parseFloat(time.textContent)
+          const samples = []
+          const frame = (stamp) => {
+            samples.push([stamp, read()])
+            const elapsed = stamp - samples[0][0]
+            if (elapsed < 2000) return requestAnimationFrame(frame)
+            const first = samples[0][1]
+            const perFrame = samples.slice(1).map(([ms], i) => ms - samples[i][0])
+            const half = samples.find(([ms]) => ms - samples[0][0] >= 1000)
+            window.transportResult = {
+              frames: samples.length,
+              maxFrameMs: Math.max(...perFrame),
+              elapsed: elapsed / 1000,
+              advanced: read() - first,
+              midway: half[1] - first,
+              midwayWall: (half[0] - samples[0][0]) / 1000
+            }
+          }
+          requestAnimationFrame(frame)
+        },
+        { once: true }
+      )
+      window.transportResult = null
+    })
+    await cmd('fire')
+    await p.waitForFunction(() => !!window.transportResult)
+    const t = await p.evaluate(() => window.transportResult)
+    assert((await p.locator('.ml-report').innerText()).includes('碎裂'))
+    assert.equal(await p.locator('[data-rate][aria-pressed=true]').getAttribute('data-rate'), String(rate))
+    // Frames over the explicitly documented 125 ms suspension cap are
+    // reported separately. The readout is rounded to centiseconds.
+    if (t.maxFrameMs <= 125) {
+      assert(Math.abs(t.advanced - rate * t.elapsed) < 0.035, JSON.stringify(t))
+      assert(Math.abs(t.midway - rate * t.midwayWall) < 0.035, JSON.stringify(t))
+    }
+    output.transport.push({ rate, ...t })
+    console.log('Transport', rate, JSON.stringify(t))
+  }
+  await p.locator('[data-rate="1"]').click()
   await mode('water')
   await wave()
   await cmd('still')

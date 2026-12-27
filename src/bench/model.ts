@@ -12,21 +12,21 @@ export const names = {
 } as const
 export type Kind = keyof typeof names
 export const kinds = Object.keys(names) as Kind[]
-export const targets = ['letter', 'arrow', 'bars'] as const
+export const targets = ['reticle', 'letter', 'arrow', 'bars'] as const
 export type Target = (typeof targets)[number]
 export const layouts = ['single', 'relay', 'stop', 'empty'] as const
 export type Layout = (typeof layouts)[number]
 export const titles: Record<Layout, string> = {
   single: '凸透镜成像',
   relay: '双透镜组合',
-  stop: '光阑对成像的影响',
+  stop: '孔径光阑',
   empty: '自由实验'
 }
-export const guidance: Record<Layout, string> = {
-  single: '把物体拖到焦点以内，比较实像与虚像。',
-  relay: '移动第二片透镜，观察中间像与最终放大率。',
-  stop: '调小光阑，同时观察弥散斑与通光量。',
-  empty: '从下方选择元件，或将它拖到导轨上。'
+export const english: Record<Layout, string> = {
+  single: 'Single Lens',
+  relay: 'Two-Lens System',
+  stop: 'Aperture Stop',
+  empty: 'Open Bench'
 }
 export type TargetElement = { id: number; kind: 'object'; x: number; height: number; target: Target }
 export type LensElement = { id: number; kind: 'convex' | 'concave'; x: number; f: number; diameter: number }
@@ -66,7 +66,7 @@ export const tenth = (x: number) => Math.round(10 * x) / 10
 export const sortPositions = (a: ElementSpec, b: ElementSpec) => a.x - b.x || a.id - b.id
 export const isLens = (p: ElementSpec): p is LensElement => p.kind === 'convex' || p.kind === 'concave'
 export const isPupil = (p: ElementSpec): p is Pupil => isLens(p) || p.kind === 'iris'
-export const homeView = (): CameraView => ({ yaw: 29, pitch: 20, zoom: 1, center: 500 })
+export const homeView = (): CameraView => ({ yaw: 36, pitch: 12, zoom: 1, center: 500 })
 export const copy = (s: Setup): Setup => ({
   ...s,
   view: { ...s.view },
@@ -75,7 +75,7 @@ export const copy = (s: Setup): Setup => ({
 export function makePiece(kind: Kind, id: number, x: number): ElementSpec {
   switch (kind) {
     case 'object':
-      return { id, kind, x, height: 66, target: 'letter' }
+      return { id, kind, x, height: 66, target: 'reticle' }
     case 'convex':
       return { id, kind, x, f: 200, diameter: 116 }
     case 'concave':
@@ -112,7 +112,7 @@ export function preset(layout: Layout): Setup {
     selected: layout === 'empty' ? null : layout === 'single' ? 2 : 3,
     view: homeView(),
     rays: true,
-    labels: true
+    labels: false
   }
 }
 /** Search all free intervals, allowing a drag to cross a neighbour. The

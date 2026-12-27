@@ -54,6 +54,7 @@ function bevel(rows: Weights[], polys: number[][]) {
 export class FragmentSkin {
   readonly geometry = new T.BufferGeometry()
   private positions!: T.BufferAttribute
+  private normals!: T.BufferAttribute
   private ids!: Uint16Array
   private factors!: Float32Array
   private offsets!: Uint32Array
@@ -99,10 +100,51 @@ export class FragmentSkin {
       T.DynamicDrawUsage
     )
     this.geometry.setAttribute('position', this.positions)
+    this.normals = new T.BufferAttribute(new Float32Array(offsets.length * 3), 3).setUsage(T.DynamicDrawUsage)
+    this.geometry.setAttribute('normal', this.normals)
     this.geometry.setIndex(indices)
     this.ids = Uint16Array.from(ids)
     this.factors = Float32Array.from(factors)
     this.offsets = Uint32Array.from([...offsets, ids.length])
+  }
+  // This skin is always a packed, indexed triangle mesh. Accumulate the
+  // same area-weighted normals as BufferGeometry directly into its dynamic
+  // buffer. Avoid attribute accessors in the per-frame triangle loop.
+  private updateNormals() {
+    const p = this.positions.array
+    const indices = this.geometry.index!.array
+    const n = this.normals.array
+    n.fill(0)
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i] * 3,
+        b = indices[i + 1] * 3,
+        c = indices[i + 2] * 3
+      const ux = p[c] - p[b],
+        uy = p[c + 1] - p[b + 1],
+        uz = p[c + 2] - p[b + 2]
+      const vx = p[a] - p[b],
+        vy = p[a + 1] - p[b + 1],
+        vz = p[a + 2] - p[b + 2]
+      const x = uy * vz - uz * vy,
+        y = uz * vx - ux * vz,
+        z = ux * vy - uy * vx
+      for (let j = i; j < i + 3; j++) {
+        const v = indices[j] * 3
+        n[v] += x
+        n[v + 1] += y
+        n[v + 2] += z
+      }
+    }
+    for (let i = 0; i < n.length; i += 3) {
+      const x = n[i],
+        y = n[i + 1],
+        z = n[i + 2]
+      const scale = 1 / (Math.sqrt(x * x + y * y + z * z) || 1)
+      n[i] *= scale
+      n[i + 1] *= scale
+      n[i + 2] *= scale
+    }
+    this.normals.needsUpdate = true
   }
   update(p: Float32Array) {
     const { offsets, ids, factors, positions } = this
@@ -120,7 +162,7 @@ export class FragmentSkin {
       positions.setXYZ(i, x, Math.max(0.008, y), z)
     }
     positions.needsUpdate = true
-    this.geometry.computeVertexNormals()
+    this.updateNormals()
     this.geometry.computeBoundingSphere()
   }
 }

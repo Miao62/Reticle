@@ -1,3 +1,4 @@
+import { contactShadow, mapSize } from './contact-shadow'
 import * as T from 'three'
 import { Rig, mount, disk, ring, cards, flatVertex } from './hardware'
 import { Gel } from './gel'
@@ -129,7 +130,6 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`
 
-const mapSize = 144
 export class GelView {
   readonly rig: Rig
   private skin = new Skin(roundedSkin())
@@ -137,6 +137,7 @@ export class GelView {
   private far: T.Mesh
   private farSide = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType })
   private shadowMap = new T.DataTexture(new Uint8Array(mapSize * mapSize * 4), mapSize, mapSize)
+  private shadowSum = new Uint16Array(mapSize * mapSize * 4)
   private bubbles: Skin
   private wire: T.LineSegments
   private projectile: ProjectileView
@@ -296,24 +297,7 @@ export class GelView {
   }
   private shadow(p: Float32Array) {
     const d = this.shadowMap.image.data as Uint8Array
-    d.fill(0)
-    for (let i = 0; i < p.length; i += 3) {
-      const y = p[i + 1] * 100,
-        contact = Math.exp(-y * 1.17)
-      const x = ((p[i] * 100) / 32 + 0.5) * mapSize,
-        z = ((p[i + 2] * 100) / 32 + 0.5) * mapSize
-      const f = Math.exp(-y * 0.175)
-      for (let j = Math.max(0, Math.floor(z) - 17); j <= Math.min(mapSize - 1, z + 17); j++) {
-        for (let k = Math.max(0, Math.floor(x) - 17); k <= Math.min(mapSize - 1, x + 17); k++) {
-          const q = 4 * (k + j * mapSize),
-            r2 = (j - z) ** 2 + (k - x) ** 2
-          const a = Math.max(0, 1 - r2 * 0.00345) ** 2
-          d[q] = Math.min(255, d[q] + Math.max(0, 1 - r2 * 0.0057) ** 2 * contact * 109)
-          d[q + 1] = Math.min(255, d[q + 1] + a * f * 15)
-          d[q + 2] = Math.min(255, d[q + 2] + Math.max(0, 1 - r2 * 0.011) ** 2 * f * 42)
-        }
-      }
-    }
+    contactShadow(d, p, this.shadowSum)
     this.shadowMap.needsUpdate = true
   }
   update(r: T.WebGLRenderer, camera: T.Camera, width: number, height: number) {

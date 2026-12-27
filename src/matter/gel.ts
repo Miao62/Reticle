@@ -1,5 +1,5 @@
 import { Triangle, Vector3 } from 'three'
-import { SteelBall } from './impact.ts'
+import { SteelBall, pressHeight } from './impact.ts'
 import { Fragments } from './fragments.ts'
 
 // A volume of equal-mass particles, not a deformed shell. All positions
@@ -10,6 +10,12 @@ export const N = 6,
   SPACING = EDGE / (N - 1),
   GEL_DT = 1 / 240
 export const node = (x: number, y: number, z: number) => 3 * (x + N * (y + N * z))
+// Rotate the regular cage by half a turn about the vertical centreline.
+// Keep the table in scalar offsets so a pair of projections allocates nothing.
+const opposite = new Uint16Array(NODE_COUNT)
+for (let z = 0; z < N; z++)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) opposite[node(x, y, z) / 3] = node(N - 1 - x, y, N - 1 - z)
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 type Point = [number, number, number]
 type Hold = { weights: Float32Array; offset: Float32Array; target: Point }
@@ -40,13 +46,19 @@ export class Gel {
   private tets: Uint16Array
   private lambda: Float32Array
   private previous = new Float32Array(NODE_COUNT * 3)
+  private turnedP = new Float32Array(NODE_COUNT * 3)
+  private first = new Float32Array(NODE_COUNT * 3)
+  private predicted = new Float32Array(NODE_COUNT * 3)
   private squeeze = 0
+  private platen = Infinity
+  private startPlane = EDGE
   private grip?: Hold
   private skew = 1
   private surface = new Uint16Array(6 * (N - 1) ** 2 * 2 * 3)
   private normal = new Float32Array(NODE_COUNT * 3)
   time = 0
   firmness = 46
+  private stiffness = this.firmness
   damping = 5.5
   gravity = 9.81
   cage = false
@@ -153,24 +165,18 @@ export class Gel {
   }
   toss() {
     this.release()
-    if (this.fragments) return this.fragments.nudge(0.16, 1.24)
+    // Launch from the current pose without teleporting or flattening the gel.
+    const kick = Math.min(1.45, Math.sqrt(2 * this.gravity * 0.068))
+    if (this.fragments) return this.fragments.nudge(0, kick)
     this.ball.clear()
     this.squeeze = 0
-    // A centred lift and release, with a small asymmetric kick.
-    this.skew *= -1
-    for (let i = 0; i < this.p.length; i += 3) {
-      const y = this.rest[i + 1]
-      this.p[i] = this.rest[i] + this.skew * y * 0.145
-      this.p[i + 1] = y + 0.068
-      this.p[i + 2] = this.rest[i + 2]
-      this.v[i] = -this.skew * y * 0.64
-      this.v[i + 1] = 0
-      this.v[i + 2] = 0
-    }
+    for (let i = 1; i < this.v.length; i += 3) this.v[i] = Math.min(1.6, this.v[i] + kick)
   }
   press() {
     this.release()
-    if (this.fragments) return this.fragments.press()
+    if (this.fragments) return this.fragments.press(this.height() * 0.01)
+    if (this.squeeze > 0) return
+    this.startPlane = Math.max(EDGE, this.height() * 0.01)
     this.squeeze = 0.34
   }
   push() {
@@ -221,15 +227,17 @@ export class Gel {
     this.grip = undefined
     this.fragments?.release()
   }
-  private attract() {
+  private attract(turned: boolean) {
     const { grip: g, p } = this
     if (!g) return
     for (let j = 0; j < g.weights.length; j++) {
       const w = g.weights[j] * 0.16
       if (w <= 0) continue
-      const i = j * 3
-      for (let k = 0; k < 3; k++)
-        p[i + k] += w * clamp(g.target[k] + g.offset[i + k] - p[i + k], -0.008, 0.008)
+      const i = turned ? opposite[j] : j * 3
+      for (let k = 0; k < 3; k++) {
+        const sign = turned && k !== 1 ? -1 : 1
+        p[i + k] += w * clamp(sign * (g.target[k] + g.offset[3 * j + k]) - p[i + k], -0.008, 0.008)
+      }
     }
   }
   private stretch(alpha: number) {
@@ -348,7 +356,7 @@ export class Gel {
     // Don't count displacement through the plate or the pressing surface.
     let denom = 0
     for (let i = 0; i < n.length; i += 3) {
-      if ((p[i + 1] <= 0 && n[i + 1] * error < 0) || (hold && p[i + 1] > 0.046 && n[i + 1] * error > 0))
+      if ((p[i + 1] <= 0 && n[i + 1] * error < 0) || (hold && p[i + 1] > this.platen && n[i + 1] * error > 0))
         n[i + 1] = 0
       denom += n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]
     }
@@ -365,16 +373,18 @@ export class Gel {
         p[i + 2] *= f
       }
       if (p[i + 1] < 0) p[i + 1] = 0
-      if (hold && p[i + 1] > 0.046) p[i + 1] -= 0.17 * Math.min(p[i + 1] - 0.046, 0.008)
-      p[i + 1] = Math.min(0.33, p[i + 1])
+      if (hold && p[i + 1] > this.platen) p[i + 1] -= 0.17 * Math.min(p[i + 1] - this.platen, 0.008)
     }
   }
   // Closest-point triangle contact distributes a sphere correction over
   // three nodes. This also catches the smallest ball between grid nodes.
-  private contact() {
+  private contact(measure: boolean) {
     const { p, ball: b, triangle: t, near, center, weights: w, surface: f } = this
     const inv = 1 / (NODE_COUNT * b.mass),
       r = b.r
+    let closest = r,
+      closing = 0,
+      contactY = 0
     for (let k = 0; k < f.length; k += 3) {
       const i = f[k],
         j = f[k + 1],
@@ -395,13 +405,24 @@ export class Gel {
       t.closestPointToPoint(center, near)
       const d2 = center.distanceToSquared(near)
       if (!(d2 < r * r) || !t.getBarycoord(near, w)) continue
-      if (!b.hit) {
-        b.touch(near.y)
-        this.failure = b.energy >= this.threshold
-      }
       const dist = Math.sqrt(d2)
       if (dist < 1e-9) t.getNormal(center)
       else center.sub(near).divideScalar(dist)
+      if (measure && dist < closest) {
+        // The same material point on the previous surface, sampled with
+        // the current barycentric weights. Use mean velocities over the
+        // same substep so common gravitational acceleration cancels out.
+        const last = this.previous
+        const dx = (near.x - last[i] * w.x - last[j] * w.y - last[l] * w.z) / GEL_DT - b.vx
+        const dy =
+          (near.y - last[i + 1] * w.x - last[j + 1] * w.y - last[l + 1] * w.z) / GEL_DT -
+          (b.vy + 0.5 * this.gravity * GEL_DT)
+        const dz = (near.z - last[i + 2] * w.x - last[j + 2] * w.y - last[l + 2] * w.z) / GEL_DT - b.vz
+        closing = Math.max(0, dx * center.x + dy * center.y + dz * center.z)
+        closest = dist
+        contactY = near.y
+      }
+      if (measure) continue
       const delta = (r - dist) / (inv + w.lengthSq())
       center.multiplyScalar(delta)
       b.x += center.x * inv
@@ -417,27 +438,106 @@ export class Gel {
       p[l + 1] -= center.y * w.z
       p[l + 2] -= center.z * w.z
     }
+    if (measure && closest < r) {
+      b.touch(contactY, closing)
+      this.failure = b.energy >= this.threshold
+    }
   }
+  private solve(alpha: number, hold: boolean, turned: boolean) {
+    this.lambda.fill(0)
+    for (let k = 0; k < 3; k++) {
+      this.attract(turned)
+      this.stretch(alpha)
+      this.volume(0.32 + alpha * 0.085)
+      if (this.ball.hit) this.contact(false)
+      this.projectBounds(hold)
+    }
+    this.preserveVolume(hold)
+    if (this.ball.hit) this.contact(false)
+    this.projectBounds(false)
+  }
+  // XPBD sweeps and a tetrahedral mesh diagonal otherwise give the block
+  // a preferred direction. Average two conjugate solves of the *same*
+  // predicted positions. No centre constraint or velocity clamp is applied
+  // to off-axis impacts. On a symmetric state the second input is identical.
+  private project(alpha: number, hold: boolean) {
+    const { p, turnedP, first, ball: b } = this
+    const x = b.x,
+      y = b.y,
+      z = b.z
+    let identical = !this.grip && (!b.hit || (x === 0 && z === 0))
+    for (let i = 0; i < p.length; i += 3) {
+      const j = opposite[i / 3]
+      turnedP[i] = -p[j]
+      turnedP[i + 1] = p[j + 1]
+      turnedP[i + 2] = -p[j + 2]
+      if (identical && (turnedP[i] !== p[i] || turnedP[i + 1] !== p[i + 1] || turnedP[i + 2] !== p[i + 2]))
+        identical = false
+    }
+    this.solve(alpha, hold, false)
+    first.set(p)
+    const fx = b.x,
+      fy = b.y,
+      fz = b.z
+    if (!identical) {
+      p.set(turnedP)
+      b.x = -x
+      b.y = y
+      b.z = -z
+      this.solve(alpha, hold, true)
+    }
+    if (b.hit) {
+      b.x = (fx - b.x) / 2
+      b.y = (fy + b.y) / 2
+      b.z = (fz - b.z) / 2
+    } else {
+      b.x = x
+      b.y = y
+      b.z = z
+    }
+    turnedP.set(p)
+    for (let i = 0; i < p.length; i += 3) {
+      const j = opposite[i / 3]
+      p[i] = (first[i] - turnedP[j]) * 0.5
+      p[i + 1] = (first[i + 1] + turnedP[j + 1]) * 0.5
+      p[i + 2] = (first[i + 2] - turnedP[j + 2]) * 0.5
+    }
+  }
+  // Account only for constraint displacement. In free flight the values
+  // from SteelBall.advance are already the exact constant-g solution.
   private finishBall(b: SteelBall, x: number, y: number, z: number) {
+    const dt = GEL_DT,
+      g = this.gravity
+    b.vx += (b.x - (x + b.vx * dt)) / dt
+    b.vy += (b.y - (y + (b.vy + 0.5 * g * dt) * dt)) / dt
+    b.vz += (b.z - (z + b.vz * dt)) / dt
     const r = Math.hypot(b.x, b.z),
       edge = 0.153 - b.r
     if (r > edge) {
-      b.x *= edge / r
-      b.z *= edge / r
+      const nx = b.x / r,
+        nz = b.z / r
+      const outward = Math.max(0, b.vx * nx + b.vz * nz)
+      b.x = nx * edge
+      b.z = nz * edge
+      b.vx -= 1.26 * outward * nx
+      b.vz -= 1.26 * outward * nz
     }
-    const base = b.y <= b.r
-    if (base) {
-      if (!b.hit) b.land()
-      b.y = b.r
-    }
-    const damping = base ? 0.94 : b.hit ? 0.997 : 1
-    b.vx = clamp(((b.x - x) / GEL_DT) * damping, -3, 3)
-    b.vz = clamp(((b.z - z) / GEL_DT) * damping, -3, 3)
-    b.vy = base
-      ? b.vy < -0.14
-        ? -0.24 * b.vy
-        : 0
-      : clamp((b.y - y) / GEL_DT - 0.5 * GEL_DT * this.gravity, -4.9, 3.2)
+    if (b.y > b.r) return
+    if (!b.hit) b.land()
+    // Solve the crossing of the base inside the step. A resting contact
+    // must not convert a gravity increment into a new bounce.
+    const h = Math.max(0, y - b.r)
+    const u = b.vy + g * dt
+    const incoming = Math.sqrt(u * u + 2 * g * h)
+    const t = clamp((2 * h) / Math.max(1e-12, incoming - u), 0, dt)
+    const rest = dt - t
+    const out = h > 1e-7 && incoming > 0.14 ? 0.24 * incoming : 0
+    b.y = b.r + Math.max(0, rest * (out - 0.5 * g * rest))
+    b.vy = b.y > b.r ? out - g * rest : 0
+    const slip = Math.hypot(b.vx, b.vz)
+    const friction = Math.max(0, 1 - (0.16 * (incoming + out + g * rest)) / Math.max(slip, 1e-10))
+    b.vx *= friction
+    b.vz *= friction
   }
   step() {
     const dt = GEL_DT,
@@ -447,14 +547,19 @@ export class Gel {
       y0 = b.y,
       z0 = b.z
     if (b.aiming) this.aim(b.aimX, b.aimZ)
+    // Abruptly stiffening a compressed lattice can turn a dial change
+    // into a launch impulse. Limit changes to two points per tick
+    // (at most 209 ms across the dial). Initial conditions apply at once.
+    this.stiffness =
+      this.time === 0 ? this.firmness : this.stiffness + clamp(this.firmness - this.stiffness, -2, 2)
     if (b.active) b.advance(dt, gravity)
     if (this.fragments) {
-      this.fragments.step(b, dt, gravity, this.firmness, this.damping)
-      if (b.active) this.finishBall(b, x0, y0, z0)
+      const start = this.fragments.step(b, dt, gravity, this.stiffness, this.damping)
+      if (b.active) this.finishBall(b, start.x, start.y, start.z)
       this.time += dt
       return
     }
-    const alpha = 32 * Math.exp(-0.042 * this.firmness)
+    const alpha = 32 * Math.exp(-0.042 * this.stiffness)
     previous.set(p)
     let mx = 0,
       my = 0,
@@ -464,28 +569,33 @@ export class Gel {
       my += v[i + 1]
       mz += v[i + 2]
       p[i] += v[i] * dt
-      p[i + 1] += (v[i + 1] - dt * gravity) * dt
+      p[i + 1] += (v[i + 1] - 0.5 * dt * gravity) * dt
       p[i + 2] += v[i + 2] * dt
     }
     const hold = this.squeeze > 0
     this.squeeze = Math.max(0, this.squeeze - dt)
-    this.lambda.fill(0)
-    for (let k = 0; k < 3; k++) {
-      this.attract()
-      this.stretch(alpha)
-      this.volume(0.32 + alpha * 0.085)
-      if (b.active) this.contact()
-      this.projectBounds(hold)
+    // A pressing tool travels down, holds, then withdraws. It must not
+    // vanish while a stiff body is still fully compressed.
+    if (hold) this.platen = pressHeight(this.squeeze, this.startPlane, 0.046)
+    // First predict the free surface under all its other constraints.
+    // Repeat only the first contact substep with the sphere coupled.
+    // The probe cannot see displacements caused by the impact itself.
+    const probing = b.active && !b.hit
+    if (probing) this.predicted.set(p)
+    this.project(alpha, hold)
+    if (probing) {
+      this.contact(true)
+      if (b.hit) {
+        p.set(this.predicted)
+        this.project(alpha, hold)
+      }
     }
-    this.preserveVolume(hold)
-    if (b.active) this.contact()
-    this.projectBounds(false)
     // Internal damping acts relative to the mean velocity so it does not
     // slow free fall. Coulomb-like sliding loss is confined to contact.
     const drag = Math.exp(-this.damping * dt),
       mean = (1 - drag) / NODE_COUNT
     mx *= mean
-    my = (my - gravity * dt * NODE_COUNT) * mean
+    my = (my - 0.5 * gravity * dt * NODE_COUNT) * mean - 0.5 * gravity * dt
     mz *= mean
     for (let i = 0; i < p.length; i += 3) {
       const ground = p[i + 1] === 0,
@@ -493,7 +603,7 @@ export class Gel {
       v[i] = clamp((((p[i] - previous[i]) * drag) / dt + mx) * friction, -2.8, 2.8)
       v[i + 1] = ground
         ? Math.max(0, -v[i + 1] * 0.05)
-        : clamp(((p[i + 1] - previous[i + 1]) * drag) / dt + my, -2.9, 2.9)
+        : clamp(((p[i + 1] - previous[i + 1]) * drag) / dt + my, -5, 5)
       v[i + 2] = clamp((((p[i + 2] - previous[i + 2]) * drag) / dt + mz) * friction, -2.8, 2.8)
     }
     if (b.active) {
@@ -502,7 +612,7 @@ export class Gel {
       // interval. Changing hardness afterwards cannot undo a fracture.
       if (this.failure && b.hit && b.sinceHit >= 2 * dt) {
         this.release()
-        this.partition.split(p, v, N, b)
+        this.partition.split(p, v, N)
         this.broken = true
       }
     }

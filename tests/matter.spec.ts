@@ -73,6 +73,7 @@ test.afterEach(async ({ page: p }) => {
 })
 test('Matter / pause, click, drag, local gauge and real wave pixels', async ({ page: p }) => {
   await cmd(p, 'pause').click()
+  expect(await p.locator('.ml-controls time').innerText()).toBe((await elapsed(p)).toFixed(2) + ' s')
   await cmd(p, 'still').click()
   await next(p)
   expect(await elapsed(p)).toBe(0)
@@ -93,6 +94,7 @@ test('Matter / pause, click, drag, local gauge and real wave pixels', async ({ p
   await cmd(p, 'step').click()
   await next(p)
   expect(await elapsed(p)).toBeCloseTo(1 / 60, 8)
+  await expect(p.locator('.ml-controls time')).toHaveText('0.02 s')
   expect(changed(before, await screen(p))).toBeGreaterThan(0.005)
   await cmd(p, 'probe').click()
   await p.mouse.move(q.x + 3, q.y)
@@ -292,6 +294,7 @@ test('Matter / bounded resources through repeated changes and narrow layouts', a
       const side = r.querySelector('.ml-side')!
       const controls = r.querySelector('.ml-controls')!.getBoundingClientRect()
       const view = r.querySelector('.ml-stage')!.getBoundingClientRect()
+      const bar = r.querySelector('.ob-top')!.getBoundingClientRect()
       const obscured = Array.from(
         r.querySelectorAll('.ob-top button, .ml-controls button,.ml-tabs button')
       ).some((b) => {
@@ -300,6 +303,9 @@ test('Matter / bounded resources through repeated changes and narrow layouts', a
       })
       return (
         obscured ||
+        view.top < bar.bottom - 1 ||
+        view.height < innerHeight * 0.45 ||
+        controls.bottom > view.bottom + 1 ||
         side.scrollWidth > side.clientWidth + 1 ||
         (innerWidth >= 1280 && innerHeight >= 720 && side.scrollHeight > side.clientHeight + 1) ||
         controls.left < view.left ||
@@ -432,6 +438,7 @@ test('Impact / soft response, maximum shot, separate debris pick, reset and no r
   await next(p)
   await expect(p.locator('.ml-report')).toContainText('破裂阈值')
   const full = await screen(p)
+  const fiducial = await world(p, 9.5, 6, -2)
   await cmd(p, 'fire').click()
   await cmd(p, 'step').click()
   expect(await p.evaluate(() => window.museumApp!.matter!.sim.gel.broken)).toBe(false)
@@ -439,6 +446,8 @@ test('Impact / soft response, maximum shot, separate debris pick, reset and no r
   await expect(p.locator('.ml-report')).toContainText('27 块')
   await next(p)
   expect(changed(full, await screen(p))).toBeGreaterThan(0.035)
+  expect(await world(p, 9.5, 6, -2)).toEqual(fiducial)
+  expect(await p.evaluate(() => window.museumApp!.matter!.sim.playback)).toBe(1)
   const piece = await p.evaluate(() => {
     const a = window.museumApp!.matter!,
       f = a.sim.gel.fragments!
@@ -461,6 +470,8 @@ test('Impact / soft response, maximum shot, separate debris pick, reset and no r
   await cmd(p, 'cage').click()
   await cmd(p, 'recall').click()
   await expect(p.locator('.ml-report')).toContainText('已收球')
+  await next(p)
+  expect(await world(p, 9.5, 6, -2)).toEqual(fiducial)
   await p.keyboard.press('4')
   await p.keyboard.press('3')
   await expect(p.locator('.ml-report')).toContainText('碎裂')
@@ -485,7 +496,10 @@ test('Impact / adjustable head-on collision and true planar aim with a pull and 
   await pick(p, 'steel').click()
   await dial(p, 'drag').press('Home')
   await dial(p, 'bounce').press('End')
+  await expect(cmd(p, 'slow')).toHaveAttribute('aria-pressed', 'false')
   await cmd(p, 'slow').click()
+  await expect(p.locator('[data-rate="0.25"]')).toHaveAttribute('aria-pressed', 'true')
+  await p.locator('[data-rate="1"]').click()
   await expect(cmd(p, 'slow')).toHaveAttribute('aria-pressed', 'false')
   await cmd(p, 'overhead').click()
   await next(p)
@@ -534,13 +548,17 @@ test('Impact / adjustable head-on collision and true planar aim with a pull and 
   await expect(pick(p, 'rack')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('Impact / replay, automatic slow motion, isolation and bounded geometry', async ({ page: p }) => {
+test('Impact / replay, explicit slow motion, isolation and bounded geometry', async ({ page: p }) => {
   await mode(p, 'collision').click()
   await pick(p, 'chain').click()
+  await cmd(p, 'slow').click()
   await cmd(p, 'fire').click()
   await p.waitForFunction(() => window.museumApp!.matter!.sim.collision.fired)
   await expect(p.locator('.ml-state')).toContainText('慢镜')
   await p.waitForFunction(() => window.museumApp!.matter!.sim.collision.collisions >= 5)
+  await p.waitForFunction(() => window.museumApp!.matter!.sim.time >= 0.56)
+  expect(await p.evaluate(() => window.museumApp!.matter!.sim.playback)).toBe(0.25)
+  await cmd(p, 'slow').click()
   await p.waitForFunction(() => window.museumApp!.matter!.sim.playback === 1)
   await cmd(p, 'pause').click()
   const samples = []

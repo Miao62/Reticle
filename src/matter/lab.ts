@@ -61,7 +61,6 @@ export class Laboratory {
   paused = false
   rate = 1
   grid = true
-  slow = true
   private remainder = 0
   constructor() {
     this.water.prime()
@@ -85,18 +84,15 @@ export class Laboratory {
     return this.bed?.ball
   }
   get playback() {
-    if (!this.slow || this.rate <= 0.25) return this.rate
-    if (this.mode === 'collision') return this.collision.fired && this.time < 0.52 ? 0.25 : this.rate
-    const b = this.ball
-    return b?.active && b.age < 1.25 && (!b.hit || b.sinceHit < 0.29) ? 0.25 : this.rate
+    return this.rate
   }
   prepare(level: number) {
     if (this.mode === 'gel' && this.gel.broken) this.trace.reset()
     this.bed?.prepare(level)
   }
   launch() {
-    this.remainder = 0
     if (this.mode === 'collision') {
+      this.remainder = 0
       this.collision.launch()
       this.trace.reset()
       return
@@ -175,43 +171,34 @@ export class Laboratory {
     if (this.mode === 'collision') return { value: this.collision.energy, second: this.collision.collisions }
     return { value: this.gel.strain(), second: this.gel.height() }
   }
-  step() {
+  private tick() {
     if (this.mode === 'air') {
       this.air.step()
       this.ink.step()
-    } else {
-      const body = this[this.mode]
-      for (let j = 0; j < 4; j++) body.step()
+      this.trace.add(this.read().value)
+      return
     }
-    this.trace.add(this.read().value)
+    const body = this[this.mode]
+    const before = body.time
+    body.step()
+    if (body.time > before && Math.round(body.time * 240) % 4 === 0) this.trace.add(this.read().value)
+  }
+  step() {
+    // One click always advances 1/60 s, independent of playback speed.
+    const ticks = this.mode === 'air' ? 1 : 4
+    for (let i = 0; i < ticks; i++) this.tick()
   }
   advance(elapsed: number) {
-    if (this.paused) return 0
-    // Limit catch-up after stalls. Never change a solver time step.
-    this.remainder += Math.min(Math.max(0, elapsed), stepTime * 3) * this.playback
-    let n = 0
-    // Render the original solver microsteps during slow-motion impact.
-    // Keep the oscilloscope and the manual advance at 60 samples/s.
-    if ((this.mode === 'collision' || this.ball?.active) && this.playback < 1) {
-      const body = this.body
-      const ticks = this.playback <= 0.25 ? 1 : 2
-      const interval = (ticks * stepTime) / 4
-      while (this.remainder + 1e-10 >= interval) {
-        for (let k = 0; k < ticks; k++) {
-          const before = body.time
-          body.step()
-          if (body.time > before && Math.round(body.time * 240) % 4 === 0) this.trace.add(this.read().value)
-        }
-        this.remainder -= interval
-        n++
-      }
-      return n
-    }
-    while (this.remainder + 1e-10 >= stepTime) {
-      this.step()
-      this.remainder -= stepTime
-      n++
-    }
+    if (this.paused || !(elapsed > 0)) return 0
+    // Only the transport sets the clock. Retain fractional solver steps at
+    // every refresh rate, including between impact and fragmentation.
+    const dt = this.mode === 'air' ? stepTime : stepTime / 4
+    // A suspended / blocked window must not replay minutes of stale motion.
+    // Visibility transitions also reset the frame timestamp in the workspace.
+    this.remainder += Math.min(elapsed, 0.125) * this.rate
+    const n = Math.floor((this.remainder + 1e-10) / dt)
+    for (let i = 0; i < n; i++) this.tick()
+    this.remainder -= dt * n
     return n
   }
 }

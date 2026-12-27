@@ -1,0 +1,40 @@
+{
+  "format": "reticle.optical-bench",
+  "version": 1,
+  "model": "paraxial-thin-lens",
+  "name": "分划 · 两次合焦",
+  "created": "2026-12-27T08:56:28.054Z",
+  "setup": {
+    "elements": [
+      {
+        "id": 1,
+        "x": 100,
+        "kind": "object",
+        "height": 66,
+        "target": "reticle"
+      },
+      {
+        "id": 2,
+        "x": 400,
+        "kind": "convex",
+        "diameter": 116,
+        "f": 187.5
+      },
+      {
+        "id": 3,
+        "x": 900,
+        "kind": "screen"
+      }
+    ],
+    "selected": 2,
+    "view": {
+      "yaw": 36,
+      "pitch": 12,
+      "zoom": 1,
+      "center": 500
+    },
+    "layout": "single",
+    "rays": true,
+    "labels": false
+  }
+}

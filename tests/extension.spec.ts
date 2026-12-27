@@ -250,3 +250,70 @@ test('Reticle / gallery, all eight additions, selector swaps and local credits',
   await expect(page.locator('.notices')).toContainText('CC BY-SA 4.0')
   expect(errors).toEqual([])
 })
+
+test('Reticle / idle rendering after a switch reaches the complete reference image', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 352, height: 264 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.context().setOffline(true)
+  await page.goto(pathToFileURL('dist/Reticle.html').href + '?qa')
+  await page.waitForFunction(() => document.body.dataset.warm === 'true', null, { timeout: 80000 })
+  await page.keyboard.press('Shift+Digit5')
+  await page.keyboard.press('Shift+Digit3')
+  await page.waitForFunction(
+    () => {
+      const { state, viewer } = window.museumApp!
+      return (
+        state.id === 11 &&
+        viewer.pipeline.revision === state.revision &&
+        viewer.pipeline.samples === viewer.info.capacity
+      )
+    },
+    null,
+    { timeout: 90000 }
+  )
+  const result = await page.evaluate(async () => {
+    const { state, viewer: v } = window.museumApp!
+    const { width, height } = v.pipeline.linear
+    const read = () => v.pipeline.pixels(v.r, 0, 0, width, height)
+    const scheduled = await read()
+    const reread = await read()
+    const samples = v.pipeline.samples
+    // Render the same state directly, bypassing the interactive scheduler.
+    v.frame(state)
+    for (let i = 0; i < v.info.capacity; i++) v.frame(state, true)
+    const reference = await read()
+    // The source is RGBA16F. Independent draws on a GPU can differ in
+    // rounding, even on the previous release. Measure the error in units
+    // of the source's local spacing, including half-float subnormals.
+    let worst = 0,
+      total = 0,
+      absolute = 0
+    for (let i = 0; i < reference.length; i++) {
+      const a = reference[i],
+        b = scheduled[i]
+      const step = 2 ** Math.max(-24, Math.floor(Math.log2(Math.max(Math.abs(a), Math.abs(b)))) - 10)
+      const error = Math.abs(a - b)
+      worst = Math.max(worst, error / step)
+      total += error / step
+      absolute = Math.max(absolute, error)
+    }
+    return {
+      samples,
+      eco: v.info.eco,
+      worst,
+      average: total / reference.length,
+      absolute,
+      valid: reference.every(Number.isFinite) && reference.some((x, i) => i % 4 !== 3 && x > 0.02),
+      stable: scheduled.every((x, i) => x === reread[i]),
+      gl: v.r.getContext().getError()
+    }
+  })
+  console.log('Idle refinements vs direct rendering', result)
+  expect(errors).toEqual([])
+  if (software) expect(result.eco).toBe(true)
+  expect(result).toMatchObject({ samples: result.eco ? 16 : 32, valid: true, stable: true, gl: 0 })
+  expect(result.worst).toBeLessThanOrEqual(software ? 0 : 1)
+  expect(result.average).toBeLessThan(1 / 1024)
+})

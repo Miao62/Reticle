@@ -1,6 +1,6 @@
 import { fractureCells } from './cells.ts'
-import { limit, SteelBall } from './impact.ts'
-import type { Vector3 } from 'three'
+import { limit, pressHeight, SteelBall } from './impact.ts'
+import { Triangle, Vector3 } from 'three'
 import type { Cell } from './cells'
 
 export interface Piece {
@@ -8,7 +8,8 @@ export interface Piece {
   end: number
   cell: Cell
   mass: number
-  radius: number
+  planes: Float64Array
+  box: Float64Array
   nodalMass: number
 }
 type Grab = { piece: Piece; dx: number; dy: number; dz: number; x: number; y: number; z: number }
@@ -25,9 +26,12 @@ export class Fragments {
   private prev: Float32Array
   private rest: Float32Array
   private length: Float32Array
+  private atCut: Float32Array
+  private memory = 0
   private hold?: Grab
-  private age = 0
   private pressTime = 0
+  private startPlane = 0
+  private platen = Infinity
   private edge: number
   constructor(edge: number) {
     this.edge = edge
@@ -47,7 +51,8 @@ export class Fragments {
         end,
         cell,
         mass,
-        radius: 0.49 * Math.cbrt(cell.volume),
+        planes: new Float64Array(cell.faces.length * 4),
+        box: new Float64Array(6),
         nodalMass: (mass * 3) / (end - start)
       })
       for (const face of cell.faces) {
@@ -71,6 +76,7 @@ export class Fragments {
     this.links = Uint16Array.from(links)
     this.wire = Uint16Array.from(wire)
     this.length = Float32Array.from(lengths)
+    this.atCut = new Float32Array(this.length.length)
   }
   // Evaluate the deformed parent at the reference point by trilinear
   // interpolation. Both sides of every cut start in the same place.
@@ -99,49 +105,38 @@ export class Fragments {
     out[i + 1] = v
     out[i + 2] = w
   }
-  split(grid: Float32Array, velocity: Float32Array, res: number, ball: SteelBall) {
+  split(grid: Float32Array, velocity: Float32Array, res: number) {
     this.release()
-    this.age = this.pressTime = 0
+    this.pressTime = 0
     const { p, v } = this
     for (let i = 0; i < p.length; i += 3) {
       this.sample(i, grid, res, p)
       this.sample(i, velocity, res, v)
     }
-    // A fraction of the normal impact energy launches the fragments.
-    // Remove the mass-weighted lateral bias of the fan, then normalise it
-    // to the available budget. The plate can supply a vertical reaction.
-    let mx = 0,
-      mz = 0
-    const fan = this.pieces.map(({ start: i, mass }) => {
-      const dx = p[i] - ball.x,
-        dz = p[i + 2] - ball.z
-      const d = Math.sqrt(dx * dx + dz * dz + 0.00006)
-      const k = (0.44 + 5.1 * p[i + 1]) / (1 + 10 * d)
-      const x = (dx * k) / d,
-        z = (dz * k) / d,
-        y = k * (0.18 + 5.8 * p[i + 1])
-      mx += mass * x
-      mz += mass * z
-      return { x, y, z }
-    })
-    let norm = 0
-    for (let j = 0; j < fan.length; j++) {
-      const f = fan[j]
-      f.x -= mx
-      f.z -= mz
-      norm += this.pieces[j].mass * (f.x * f.x + f.z * f.z + f.y * f.y)
+    // Store the strain at separation. Restore the unstrained lengths over
+    // a finite relaxation time so a compressed cell cannot snap back in one tick.
+    this.memory = 1
+    for (let k = 0; k < this.length.length; k++) {
+      const a = this.links[k * 2],
+        b = this.links[k * 2 + 1]
+      this.atCut[k] = Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]) - this.length[k]
     }
-    const factor = Math.sqrt((0.27 * ball.energy) / Math.max(norm, 1e-9))
-    for (let j = 0; j < fan.length; j++) {
-      const f = fan[j],
-        part = this.pieces[j]
-      for (let i = part.start; i < part.end; i += 3) {
-        v[i] = v[i] * 0.44 + factor * f.x
-        v[i + 1] = v[i + 1] * 0.44 + factor * f.y
-        v[i + 2] = v[i + 2] * 0.44 + factor * f.z
-      }
-    }
-    ball.vy *= 0.57
+    // Transfer the pre-cut velocity field, not a prescribed burst. Resampling
+    // from equal-mass nodes to unequal cells changes quadrature; restore the
+    // three components of momentum and cap only excess internal kinetic energy.
+    const mean = [0, 0, 0],
+      mapped = [0, 0, 0]
+    const inv = 3 / velocity.length
+    for (let i = 0; i < velocity.length; i++) mean[i % 3] += velocity[i] * inv
+    for (const part of this.pieces)
+      for (let i = part.start; i < part.end; i++) mapped[i % 3] += part.nodalMass * v[i]
+    let source = 0,
+      target = 0
+    for (let i = 0; i < velocity.length; i++) source += inv * (velocity[i] - mean[i % 3]) ** 2
+    for (const part of this.pieces)
+      for (let i = part.start; i < part.end; i++) target += part.nodalMass * (v[i] - mapped[i % 3]) ** 2
+    const scale = target > source ? Math.sqrt(source / target) : 1
+    for (let i = 0; i < v.length; i++) v[i] = mean[i % 3] + scale * (v[i] - mapped[i % 3])
   }
   grab(x: number, y: number, z: number) {
     let nearest = Infinity
@@ -164,8 +159,10 @@ export class Fragments {
   drag(x: number, y: number, z: number) {
     if (this.hold) Object.assign(this.hold, { x, y, z })
   }
-  press() {
-    this.pressTime = 0.35
+  press(height: number) {
+    if (this.pressTime > 0) return
+    this.startPlane = Math.max(0.06, height)
+    this.pressTime = 0.34
   }
   nudge(dx: number, dy: number, onlyHeld = false) {
     for (const part of this.pieces) {
@@ -176,73 +173,181 @@ export class Fragments {
       }
     }
   }
-  private translate(part: Piece, x: number, y: number, z: number) {
+  // Split geometric depenetration from the velocity-level impact. A pair
+  // already separating can have residual overlap after the cut. Correcting
+  // it must not accelerate either body. All travels below are in metres.
+  private travel(part: Piece, n: Vector3) {
+    const { p, prev } = this
+    let sum = 0
+    for (let i = part.start; i < part.end; i += 3)
+      sum += (p[i] - prev[i]) * n.x + (p[i + 1] - prev[i + 1]) * n.y + (p[i + 2] - prev[i + 2]) * n.z
+    return (3 * sum) / (part.end - part.start)
+  }
+  private translate(part: Piece, x: number, y: number, z: number, split = 0) {
     for (let i = part.start; i < part.end; i += 3) {
       this.p[i] += x
       this.p[i + 1] += y
       this.p[i + 2] += z
+      this.prev[i] += x * split
+      this.prev[i + 1] += y * split
+      this.prev[i + 2] += z * split
     }
   }
-  private separate() {
-    const { p, pieces } = this
-    const growth = 0.74 + 0.26 * Math.min(1, this.age / 0.06)
-    for (let a = 0; a < pieces.length; a++) {
-      const one = pieces[a],
-        i = one.start
-      for (let b = 0; b < a; b++) {
-        const two = pieces[b],
-          j = two.start
-        const x = p[i] - p[j],
-          y = p[i + 1] - p[j + 1],
-          z = p[i + 2] - p[j + 2]
-        const r = (one.radius + two.radius) * growth,
-          d2 = x * x + y * y + z * z
-        if (d2 >= r * r) continue
-        const d = Math.sqrt(d2 + 1e-15)
-        const weight = two.mass / (one.mass + two.mass),
-          s = (0.85 * (r - d)) / d
-        this.translate(one, x * s * weight, y * s * weight, z * s * weight)
-        this.translate(two, x * s * (weight - 1), y * s * (weight - 1), z * s * (weight - 1))
+  // Refit each face plane and broad-phase box to the moving vertices.
+  // The normal is the oriented area vector of the whole face. It remains
+  // well defined even if the first three points become almost collinear.
+  private refit(part: Piece) {
+    const { p } = this,
+      { start, end, planes, box, cell } = part
+    box[0] = box[1] = box[2] = Infinity
+    box[3] = box[4] = box[5] = -Infinity
+    for (let i = start + 3; i < end; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        box[k] = Math.min(box[k], p[i + k])
+        box[k + 3] = Math.max(box[k + 3], p[i + k])
       }
     }
+    let j = 0
+    for (const face of cell.faces) {
+      let x = 0,
+        y = 0,
+        z = 0,
+        cx = 0,
+        cy = 0,
+        cz = 0
+      let a = start + 3 + 3 * face[face.length - 1]
+      for (let k = 0; k < face.length; k++) {
+        const b = start + 3 + 3 * face[k]
+        x += (p[a + 1] - p[b + 1]) * (p[a + 2] + p[b + 2])
+        y += (p[a + 2] - p[b + 2]) * (p[a] + p[b])
+        z += (p[a] - p[b]) * (p[a + 1] + p[b + 1])
+        cx += p[b] - p[start]
+        cy += p[b + 1] - p[start + 1]
+        cz += p[b + 2] - p[start + 2]
+        a = b
+      }
+      const f = 1 / Math.sqrt(x * x + y * y + z * z + 1e-24)
+      planes[j++] = x * f
+      planes[j++] = y * f
+      planes[j++] = z * f
+      planes[j++] = ((x * cx + y * cy + z * cz) * f) / face.length
+    }
+  }
+  private normal = new Vector3()
+  // Test the face normals of both cells. This is a soft convex contact
+  // approximation; it intentionally omits the full edge-edge axes.
+  private overlap(a: Piece, b: Piece, sign: number, best: number) {
+    const { p } = this,
+      { planes, start } = a
+    for (let j = 0; j < planes.length; j += 4) {
+      const x = planes[j],
+        y = planes[j + 1],
+        z = planes[j + 2]
+      if (planes[j + 3] <= 0) continue
+      const plane = planes[j + 3] + p[start] * x + p[start + 1] * y + p[start + 2] * z
+      let depth = -Infinity
+      for (let i = b.start + 3; i < b.end; i += 3) {
+        depth = Math.max(depth, plane - p[i] * x - p[i + 1] * y - p[i + 2] * z)
+        if (depth >= best) break
+      }
+      if (depth <= 0.00018) return 0
+      if (depth < best) {
+        best = depth
+        this.normal.set(sign * x, sign * y, sign * z)
+      }
+    }
+    return best
+  }
+  private separate() {
+    const { pieces, normal: n } = this
+    for (const piece of pieces) this.refit(piece)
+    for (let i = 0; i < pieces.length; i++) {
+      const a = pieces[i],
+        A = a.box
+      for (let j = 0; j < i; j++) {
+        const b = pieces[j],
+          B = b.box
+        if (A[0] >= B[3] || B[0] >= A[3] || A[1] >= B[4] || B[1] >= A[4] || A[2] >= B[5] || B[2] >= A[5])
+          continue
+        let d = this.overlap(a, b, 1, Infinity)
+        if (!d) continue
+        d = this.overlap(b, a, -1, d)
+        if (!d || !Number.isFinite(d)) continue
+        const w = b.mass / (a.mass + b.mass)
+        const s = Math.min(0.0024, 0.52 * (d - 0.00018))
+        const closing = this.travel(a, n) - this.travel(b, n)
+        const split = 1 - limit(closing / s, 0, 1)
+        this.translate(a, -n.x * w * s, -n.y * w * s, -n.z * w * s, split)
+        this.translate(b, n.x * (1 - w) * s, n.y * (1 - w) * s, n.z * (1 - w) * s, split)
+      }
+    }
+  }
+  private ballStart = new Vector3()
+  private tri = new Triangle()
+  private near = new Vector3()
+  private centre = new Vector3()
+  // Closest point on the current triangulated skin. Apply one correction
+  // per cell so a small vertex or a shared seam cannot multiply the impulse.
+  private contact(part: Piece, ball: SteelBall) {
+    const { p, tri, near, centre, normal } = this,
+      { box, cell, start } = part
+    const { x, y, z, r } = ball
+    if (
+      x + r < box[0] ||
+      x - r > box[3] ||
+      y + r < box[1] ||
+      y - r > box[4] ||
+      z + r < box[2] ||
+      z - r > box[5]
+    )
+      return
+    centre.set(x, y, z)
+    let d2 = r * r
+    for (const face of cell.faces) {
+      tri.a.fromArray(p, start + 3 + 3 * face[0])
+      for (let k = 2; k < face.length; k++) {
+        tri.b.fromArray(p, start + 3 + 3 * face[k - 1])
+        tri.c.fromArray(p, start + 3 + 3 * face[k])
+        tri.closestPointToPoint(centre, near)
+        const d = centre.distanceToSquared(near)
+        if (d < d2 && d > 1e-16) {
+          d2 = d
+          normal.subVectors(centre, near)
+        }
+      }
+    }
+    if (d2 >= r * r) return
+    const w = ball.mass / (ball.mass + part.mass)
+    const d = Math.sqrt(d2)
+    normal.divideScalar(d)
+    const behind =
+      (x - p[start]) * normal.x + (y - p[start + 1]) * normal.y + (z - p[start + 2]) * normal.z < 0
+    if (behind) normal.negate()
+    const penetration = behind ? r + d : r - d
+    const s = Math.min(r * 0.5, penetration * 0.86)
+    const closing = this.travel(part, normal) - centre.sub(this.ballStart).dot(normal)
+    const split = 1 - limit(closing / s, 0, 1)
+    normal.multiplyScalar(s)
+    this.translate(part, -normal.x * w, -normal.y * w, -normal.z * w, split)
+    this.ballStart.addScaledVector(normal, (1 - w) * split)
+    ball.x += normal.x * (1 - w)
+    ball.y += normal.y * (1 - w)
+    ball.z += normal.z * (1 - w)
   }
   private boundaries(ball: SteelBall) {
     const { p } = this
     for (const part of this.pieces) {
+      if (ball.active) this.contact(part, ball)
       for (let i = part.start; i < part.end; i += 3) {
-        if (ball.active) {
-          const x = p[i] - ball.x,
-            y = p[i + 1] - ball.y,
-            z = p[i + 2] - ball.z
-          const r = ball.r + (i === part.start ? part.radius * 0.86 : 0.0006),
-            d2 = x * x + y * y + z * z
-          if (d2 < r * r) {
-            const s = r / Math.sqrt(d2 + 1e-14) - 1
-            if (i === part.start) {
-              const w = ball.mass / (ball.mass + part.mass)
-              this.translate(part, x * s * w, y * s * w, z * s * w)
-              ball.x -= x * s * (1 - w)
-              ball.y -= y * s * (1 - w)
-              ball.z -= z * s * (1 - w)
-            } else {
-              const w = ball.mass / (ball.mass + part.nodalMass)
-              p[i] += x * s * w
-              p[i + 1] += y * s * w
-              p[i + 2] += z * s * w
-              ball.x -= x * s * (1 - w)
-              ball.y -= y * s * (1 - w)
-              ball.z -= z * s * (1 - w)
-            }
-          }
-        }
         const d2 = p[i] * p[i] + p[i + 2] * p[i + 2]
         if (d2 > 0.153 ** 2) {
           const k = 0.153 / Math.sqrt(d2)
           p[i] *= k
           p[i + 2] *= k
         }
-        p[i + 1] = limit(p[i + 1], 0, 0.32)
-        if (this.pressTime > 0 && p[i + 1] > 0.024) p[i + 1] -= Math.min(0.001, (p[i + 1] - 0.024) * 0.075)
+        p[i + 1] = Math.max(p[i + 1], 0)
+        if (this.pressTime > 0 && p[i + 1] > this.platen)
+          p[i + 1] -= Math.min(0.001, (p[i + 1] - this.platen) * 0.075)
       }
     }
   }
@@ -254,7 +359,8 @@ export class Fragments {
       const x = p[a] - p[b],
         y = p[a + 1] - p[b + 1],
         z = p[a + 2] - p[b + 2]
-      const s = stiffness * (length[k] / Math.sqrt(x * x + y * y + z * z + 1e-14) - 1)
+      const relaxed = length[k] + this.memory * this.atCut[k]
+      const s = stiffness * (relaxed / Math.sqrt(x * x + y * y + z * z + 1e-14) - 1)
       p[a] += s * x
       p[a + 1] += s * y
       p[a + 2] += s * z
@@ -265,12 +371,13 @@ export class Fragments {
   }
   step(ball: SteelBall, dt: number, g: number, firmness: number, damping: number) {
     const { p, v, prev, hold: h } = this
-    this.age += dt
+    this.ballStart.set(ball.x - ball.vx * dt, ball.y - (ball.vy + 0.5 * g * dt) * dt, ball.z - ball.vz * dt)
     this.pressTime = Math.max(0, this.pressTime - dt)
+    if (this.pressTime > 0) this.platen = pressHeight(this.pressTime, this.startPlane, 0.024)
     prev.set(p)
     for (let i = 0; i < p.length; i += 3) {
       p[i] += v[i] * dt
-      p[i + 1] += (v[i + 1] - g * dt) * dt
+      p[i + 1] += (v[i + 1] - 0.5 * g * dt) * dt
       p[i + 2] += v[i + 2] * dt
     }
     if (h) {
@@ -282,6 +389,7 @@ export class Fragments {
         limit(h.z + h.dz - p[j + 2], -0.017, 0.017) * 0.22
       )
     }
+    this.memory *= Math.exp(-dt / 0.026)
     const k = 0.052 + 0.0016 * firmness
     for (let pass = 0; pass < 3; pass++) {
       this.elastic(k)
@@ -302,14 +410,15 @@ export class Fragments {
       const w = (3 * (1 - dampingFactor)) / (end - start) / dt
       for (let i = start; i < end; i += 3) {
         const ground = p[i + 1] === 0
-        const f = ground ? 0.62 : 0.999
+        const f = ground ? 0.62 : 1
         v[i] = limit((((p[i] - prev[i]) * dampingFactor) / dt + x * w) * f, -2.8, 2.8)
         v[i + 1] = ground
           ? Math.max(0, -0.13 * v[i + 1])
-          : limit(((p[i + 1] - prev[i + 1]) * dampingFactor) / dt + y * w, -3, 3)
+          : limit(((p[i + 1] - prev[i + 1]) * dampingFactor) / dt + y * w - 0.5 * g * dt, -5, 5)
         v[i + 2] = limit((((p[i + 2] - prev[i + 2]) * dampingFactor) / dt + z * w) * f, -2.8, 2.8)
       }
     }
+    return this.ballStart
   }
   strain() {
     const { links, length, p } = this

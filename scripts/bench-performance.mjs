@@ -101,6 +101,9 @@ try {
     await page.locator('[data-layout="' + name + '"]').click()
     await page.waitForTimeout(240)
   }
+  await ob('adjust').click()
+  await ob('plot').click()
+  await page.waitForTimeout(340)
   await memory('bench')
   await page.evaluate(() => {
     const b = window.museumApp.bench

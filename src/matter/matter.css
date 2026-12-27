@@ -33,6 +33,18 @@
 #matterLab button[aria-pressed='true'] {
   color: var(--tint);
 }
+#matterLab .ob-top {
+  grid-column: 1 / -1;
+  height: var(--bar);
+  padding-inline: min(var(--space), 3vw);
+  gap: clamp(4px, 1.5vw, 24px);
+  border-bottom: 1px solid var(--edge);
+  background: #0e1014;
+  pointer-events: auto;
+}
+#matterLab .ob-switch {
+  margin-left: auto;
+}
 #matterLab .ob-end button,
 #matterLab dialog button,
 .ml-angles button,
@@ -893,7 +905,7 @@
   .ml-controls i:nth-of-type(2) {
     display: none;
   }
-  .ml-head .ob-overline,
+  .ml-head .edition,
   .ml-head p {
     display: none;
   }

@@ -10,7 +10,7 @@ uniform vec4 balls[7];
 uniform float targetMetal;
 uniform vec2 arrow[7];
 uniform bool ready;
-uniform vec4 eventData;
+uniform vec4 events[12];
 ${cards}
 ${polish}
 float segment(vec2 p,vec2 a,vec2 b) {
@@ -70,7 +70,9 @@ void main(){
     vec3 tint=i==0?vec3(.31,.79,.96):vec3(1.,.63,.21);
     col+=tint*(path+.18*exp(-min(shaft,tip)*2.55))*smoothstep(.05,.95,border);
   }
-  if(eventData.w>0.){
+  for(int i=0;i<12;i++){
+    vec4 eventData = events[i];
+    if(eventData.w<=0.)break;
     float rad=distance(q,eventData.xy);
     col+=vec3(.73,.42,.11)*hair(rad-eventData.z,.095)*eventData.w;
   }
@@ -122,7 +124,7 @@ class Tracks {
     scene.add(this.mesh)
   }
   draw(t: ImpactTable) {
-    this.mesh.visible = t.fired && t.trails
+    this.mesh.visible = t.fired && t.trails && !t.grip
     if (!this.mesh.visible) return
     for (let i = 0; i < t.balls.length; i++) {
       const b = t.balls[i]
@@ -158,7 +160,7 @@ export class CollisionView {
     targetMetal: { value: 1 },
     arrow: { value: Array.from({ length: MAX_BALLS }, () => new T.Vector2()) },
     ready: { value: true },
-    eventData: { value: new T.Vector4() }
+    events: { value: Array.from({ length: 12 }, () => new T.Vector4()) }
   }
   constructor(
     environment: T.Texture,
@@ -237,14 +239,19 @@ export class CollisionView {
       if (g?.sling && g.index === i) a.set(g.u, g.v)
       else if (t.arrows) {
         if (!t.fired && !g?.sling && i === 0) a.set(t.speed, 0)
-        if (t.fired) a.set(b.vx, b.vz)
+        if (t.fired && !g) a.set(b.vx, b.vz)
       }
     }
-    const e = t.last
-    if (e && t.time - e.time < 0.24) {
-      const age = (t.time - e.time) / 0.24
-      u.eventData.value.set(e.x * 100, e.z * 100, 0.3 + 7.4 * age, (1 - age) ** 2)
-    } else u.eventData.value.w = 0
+    for (let i = 0; i < u.events.value.length; i++) {
+      const e = t.events[t.events.length - 1 - i]
+      const q = u.events.value[i]
+      if (!e || g) {
+        q.w = 0
+        break
+      }
+      const age = (t.time - e.time) / 0.18
+      q.set(e.x * 100, e.z * 100, 0.3 + 5.2 * age, (1 - age) ** 2 * Math.min(1, e.impulse * 2))
+    }
     this.tracks.draw(t)
   }
   dispose() {

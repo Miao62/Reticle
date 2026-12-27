@@ -1,6 +1,6 @@
 {
   "name": "reticle-optics",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -18,6 +18,7 @@
     "benchmark:matter": "pwsh -NoProfile -File scripts/desktop-qa/launch.ps1 -Mode matter",
     "test:matter": "npm run build && vitest run tests/matter.test.ts tests/impact.test.ts && playwright test tests/matter.spec.ts",
     "test:impact": "node scripts/impact-audit.mjs",
+    "demo:bench": "node scripts/bench-preview.mjs",
     "demo:impact": "node scripts/matter-preview.mjs --impact",
     "benchmark:desktop": "pwsh -NoProfile -File scripts/desktop-qa/launch.ps1 -Mode profile",
     "test:software": "node scripts/software.mjs",

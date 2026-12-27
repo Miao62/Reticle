@@ -6,36 +6,51 @@
 <p align="center"><em>An Optical Study of Matter</em></p>
 
 <p align="center">
-  <a href="https://github.com/Miao62/Reticle/releases/download/v1.4.0/Reticle.exe"><b>下载 Windows x64 版 v1.4.0</b></a>　·　
-  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.4.0">发布说明</a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/download/v1.5.0/Reticle.exe"><b>下载 Windows x64 版 v1.5.0</b></a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.5.0">发布说明</a>　·　
   <a href="docs/MATTER.md">物态仿真</a>　·　
   <a href="docs/BENCH.md">光学实验台</a>　·　
   <a href="docs/OPTICS.md">光学笔记</a>　·　
-  <a href="docs/VERIFICATION.md">测试记录</a>
+  <a href="docs/STUDIO_VERIFICATION.md">本版验证</a>
 </p>
 
-![晶圆上移动的衍射彩带、转动中的切割蓝宝石和透镜后逐渐放大的字母 F](docs/images/tour.webp)
+一张发光的分划板，一片镀膜玻璃，一面接收光的屏。沿导轨推一推镜架，屏上的刻线渐渐散开，又在另一处重新变得清晰。
 
-把一束白光扫过硅晶圆，看彩带沿芯片阵列移动。转动一颗蓝宝石，观察相邻的刻面怎样由亮蓝变成深蓝。再把一张字母靶放到透镜下方，慢慢拉远，直到字母倒过来。
+**Reticle 是一座离线运行的三维实验室。** 从 17 件标本的材质与光影，到可以自由组合的光路，再到波动、流动、形变和碰撞，所有场景都可以直接用鼠标或触控操作。下面的图像由程序实际渲染，静态图取自 Windows 桌面版。
 
-**Reticle 是一座可离线使用的三维实验室。** 观察 17 件标本及各自的实验，在一米长的光学导轨上自由搭建光路，在水槽和果冻上方投放钢球，或者在碰撞台上布置一排金属球。动图由程序逐帧渲染，静态截图取自 Windows 桌面版。
+## Optical Bench · 光学实验台
+
+![分划板的金色圆点在单透镜后翻到左上角，成像屏显示清晰倒像](docs/bench/single.png)
+
+按 **B** 进入光学实验台。拖动元件，观察镜片两侧的光束和屏上的像。左上角的实验名可以切换单透镜、双透镜、光阑或空白导轨。下方五种元件可点选，也可以直接拖到导轨上。
+
+| 双透镜组合 | 光阑与离焦 |
+| --- | --- |
+| ![两片正透镜让光束在中间相交，最后形成正立实像](docs/bench/relay.png) | ![打开光路图与参数面板，收小光阑观察弥散斑](docs/bench/stop.png) |
+| 两次倒转之后，金色标记回到原来的方向。 | 孔径缩小，离焦的圆斑随之收拢，屏面也逐渐变暗。 |
+
+轻点镜架或按 **E** 展开读数，按 **P** 查看光路图。把物距移到焦距以内，反向延长线指向虚像，实体屏保持空白。**L** 开关光束，**I** 收起界面。调整好的镜组可以保存为快照，或导出为 JSON。
+
+![收起界面后，只有仪器、刻度和两束光](docs/bench/immersive.png)
+
+[实验台与近轴薄透镜模型](docs/BENCH.md)　·　[双位置合焦快照](docs/bench/conjugates.json)　·　[正负镜组快照](docs/bench/positive-negative.json)　·　[本版实测](docs/STUDIO_VERIFICATION.md)
 
 ## 钢球冲击与固体碰撞
 
-![左上为波纹水槽，右上为流体水箱，左下为果冻碎裂，右下为钢球撞击六颗黄铜球](docs/impact/impact.webp)
+![波纹水槽、流体水箱、果冻碎裂和钢球撞入黄铜球阵，四幅画面都在四分之一倍速下运行](docs/impact/impact.webp)
 
-按 **M** 进入物态仿真。选好档位，拖动悬空的钢球来瞄准，按 **F** 投下。默认开启撞击慢镜，按空格可以停住画面，再按句点键逐帧观察。
+按 **M** 进入物态仿真。选好档位，拖动钢球瞄准，按 **F** 投下。默认 **1×**，接触和碎裂时都保持你选择的倍率。上面的动图全程使用 **0.25×**。空格暂停，句点键每次推进 1/60 秒。
 
-| 按 `1` 看钢球入水 | 按 `3` 对比形变和碎裂 |
+| 钢球入水 | 果冻碎裂 |
 | --- | --- |
-| ![钢球在透明水箱里推开两侧的水](docs/impact/steel-tank.png) | ![钢球击中果冻，红色碎块沿切面散开](docs/impact/fracture.png) |
-| 在水槽里比较四档波高，切到水箱，从侧面看钢球怎样排开粒子。 | 先试「重击」，再点「复原果冻」，换到「击碎」。断开的 27 块果冻仍可分别拖动。 |
+| ![钢球在透明水箱里推开两侧的水](docs/impact/steel-tank.png) | ![钢球压入果冻后，红色碎块沿切面分开](docs/impact/fracture.png) |
+| 在水槽中观察波纹，切到水箱，从侧面看钢球排开水体。 | 从「重击」换到「击碎」，比较局部下陷与碎裂。27 块碎片都能单独提起。 |
 
-![从俯视角查看偏碰后钢球和黄铜球的轨迹、速度方向与能量读数](docs/impact/glance.png)
+![从斜上方观察球阵的对称散射、速度和能量](docs/impact/scatter.png)
 
-按 **4** 进入碰撞台。先看两颗钢球正碰，再把靶球换成铝，观察主球速度的变化。可以拖动任意球摆位，或切到「拉射」，按住球向后拖，松手发射。面板同时给出总动能、球间碰撞次数、最近一对球碰撞前后的动能和法向冲量。
+按 **4** 进入碰撞台。钢、铝和黄铜球拥有不同的质量。拖动球摆位，或切到「拉射」，向后拖动任意球再松开。同一时刻发生的多处接触共同求解。面板给出全台动能、球间碰撞次数，以及最近一次球间碰撞事件前后的动能与法向冲量。
 
-[操作与模型边界](docs/MATTER.md)　·　[碰撞参考计算与桌面实测](docs/IMPACT_VERIFICATION.md)
+[物态操作与模型边界](docs/MATTER.md)　·　[相对速度、碰撞和实机测试](docs/STUDIO_VERIFICATION.md)
 
 ## Matter Lab · 物态仿真
 
@@ -57,21 +72,13 @@
 
 [物态仿真操作指南](docs/MATTER.md)　·　[水、空气与果冻的初版验证](docs/MATTER_VERIFICATION.md)
 
-## Optical Bench · 光学实验台
-
-![在同一条导轨上组合正透镜、光阑与负透镜，右侧屏幕接收到倒立的线对靶](docs/bench/custom.png)
-
-按 **B** 切换工作区。先选「凸透镜成像」，把物距从 400 mm 缩到 200 mm，再移到焦距以内。观察光束何时平行、实像何时消失，以及虚像为何无法投到屏上。点左上角的实验名可切换到双透镜组合、光阑实验或空白实验台。
-
-[实验台操作及模型](docs/BENCH.md)　·　[上图可导入的实验快照](docs/bench/positive-negative.json)　·　[实验台验证记录](docs/BENCH_VERIFICATION.md)
-
 ## 第一次打开
 
-1. 从 [v1.4.0 发布页](https://github.com/Miao62/Reticle/releases/tag/v1.4.0) 下载 **Reticle.exe**，将它放到想保留的文件夹。应用免安装，无需管理员权限。也可以按下文从源码构建。
+1. 从 [v1.5.0 发布页](https://github.com/Miao62/Reticle/releases/tag/v1.5.0) 下载 **Reticle.exe**，将它放到想保留的文件夹。应用免安装，无需管理员权限。也可以按下文从源码构建。
 2. 使用 64 位 Windows 10 或 11，需要 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/) 和支持 WebGL 2、浮点颜色附件的显卡驱动。缺少运行时可从微软页面安装 x64 版。日常使用无需安装 Node.js。
 3. 双击启动。按 `M` 进入物态仿真，按 `B` 打开光学实验台。在展馆按 `G` 打开图鉴，选中标本后按空格进入实验。`F11` 切换全屏，`Ctrl + S` 保存 PNG。
 
-此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在程序所在文件夹打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.4.0/SHA256SUMS.txt) 核对。
+此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在程序所在文件夹打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.5.0/SHA256SUMS.txt) 核对。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
@@ -80,6 +87,8 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
 ![图鉴按晶圆与衬底、金属、宝石与玻璃、光学透镜和自发光分类展示 17 件标本](docs/images/gallery.jpg)
 
 ## 从一颗蓝宝石开始
+
+![晶圆上移动的衍射彩带、转动中的切割蓝宝石和透镜后逐渐放大的字母 F](docs/images/tour.webp)
 
 | 10 · 蓝宝石 | 11 · 黄金 |
 | --- | --- |
@@ -130,6 +139,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
 | 空格 · `Esc` · `R` | 开关实验、逐层退出、复位当前展品 |
 | 「材料档案」 | 阅读标本数据与观察提示，调整曝光、色调映射、辉光和采样质量 |
 | `B` · `M` | 打开光学实验台、物态仿真，再按同一快捷键返回展馆 |
+| 光学实验台内的 `E` · `P` · `L` · `I` | 调节元件、展开光路图、切换光束、沉浸观察 |
 | 物态仿真内的 `1` 至 `4` · `F` | 水、空气、果冻、碰撞，投球或发射主球 |
 | `F11` · `Ctrl + S` | 切换全屏、保存包含界面的 PNG 截图 |
 
@@ -155,4 +165,4 @@ npm run desktop
 - [测试与复现](docs/VERIFICATION.md) 记录自动检查、性能条件和已验证的平台。
 - [数值来源](data/README.md) 和 [第三方许可](THIRD_PARTY.md) 列出光学数据、Three.js 和 WebView2 的出处与许可。
 
-本项目适合观察和教学。果冻的破裂阈值与切面用于演示，碰撞台仅计算平动，水花外观经过增强。颜色、发光强度和材料缺陷分布有示意成分，不能据此鉴定样品或替代光学测量。
+实验台采用近轴薄透镜模型。果冻的破裂阈值与切面用于演示，碰撞台仅计算平动，水花外观经过增强。颜色、发光强度和材料缺陷分布有示意成分，不能据此鉴定样品或替代光学测量。

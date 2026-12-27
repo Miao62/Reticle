@@ -71,7 +71,24 @@ console.log(
 )
 
 const gel = new Gel()
-let strain = 0
+let strain = 0,
+  maxHeight = 0,
+  freeSteps = 0,
+  freeError = 0,
+  flights = 0
+// In free flight the mean of the equal-mass nodes follows a parabola.
+// Keep the tray limits, but an open tray has no ceiling. In the low-g
+// stress sequence a compressed piece can rise through the old height cap.
+const verticalMean = (a) => {
+  let y = 0
+  for (let i = 1; i < a.length; i += 3) y += a[i]
+  return (y * 3) / a.length
+}
+const lowest = (p) => {
+  let y = Infinity
+  for (let i = 1; i < p.length; i += 3) y = Math.min(y, p[i])
+  return y
+}
 for (let i = 0; i < duration * 240; i++) {
   if (i % 1440 === 0) {
     const j = i / 1440
@@ -89,17 +106,41 @@ for (let i = 0; i < duration * 240; i++) {
     gel.drag(0.09, 0.2, -0.09)
   }
   if (i % 1440 === 1070) gel.release()
+  const free = !gel.held && !gel.squeeze && lowest(gel.p) > 0.003
+  const predicted = free ? verticalMean(gel.p) + (verticalMean(gel.v) - gel.gravity / 480) / 240 : 0
   gel.step()
+  const height = gel.height() / 100
+  maxHeight = Math.max(maxHeight, height)
+  if (free && lowest(gel.p) > 0) {
+    freeSteps++
+    freeError = Math.max(freeError, Math.abs(verticalMean(gel.p) - predicted))
+    if (height > 0.331) flights++
+  }
+  // The stress case switches directly from 20 to 1 m/s² and hardens a
+  // loaded cage. Allow that rebound only at low g. Check every substep.
+  assert(height < (gel.gravity === 1 ? 0.5 : 0.331))
+  assert(lowest(gel.p) >= 0)
+  if (i % 1440 === 1439) assert(height < 0.22)
   if (i % 24 === 23) {
     ensure(gel.p, gel.v)
     strain = Math.max(strain, gel.strain())
     for (let k = 0; k < gel.p.length; k += 3) {
-      assert(gel.p[k + 1] >= 0 && gel.p[k + 1] <= 0.331)
       assert(Math.hypot(gel.p[k], gel.p[k + 2]) < 0.155)
     }
   }
 }
-console.log('gel', (results.gel = { seconds: gel.time, maxRmsPercent: strain }))
+assert(freeSteps > 1000 && freeError < 1e-7)
+console.log(
+  'gel',
+  (results.gel = {
+    seconds: gel.time,
+    maxRmsPercent: strain,
+    maxHeightM: maxHeight,
+    freeSteps,
+    maxBallisticStepErrorM: freeError,
+    aboveOldCapFreeSteps: flights
+  })
+)
 
 const tank = new Tank()
 Object.assign(tank, { fill: 60, viscosity: 0, gravity: 20, rocking: true })

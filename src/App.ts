@@ -24,6 +24,8 @@ export class App {
   private raf = 0
   private wake = 0
   private frameAt = 0
+  private readonly softwareGL?: WebGL2RenderingContext
+  private pendingSample: WebGLSync | null = null
   private changed = 0
   private draw = true
   private display = false
@@ -41,6 +43,8 @@ export class App {
 
   constructor(canvas: HTMLCanvasElement) {
     this.viewer = new Viewer(canvas)
+    if (/SwiftShader|llvmpipe|softpipe/i.test(this.viewer.info.renderer))
+      this.softwareGL = this.viewer.r.getContext() as WebGL2RenderingContext
   }
   async init() {
     await this.viewer.prepare()
@@ -74,7 +78,7 @@ export class App {
       s.sweep = -0.195
       this.intro = true
     }
-    this.viewer.frame(s)
+    this.paintGallery()
     if (this.viewer.errors.length) throw new Error('显卡无法编译着色器。' + this.viewer.errors[0])
     document.getElementById('boot')!.hidden = true
     document.body.dataset.ready = 'true'
@@ -168,6 +172,23 @@ export class App {
     if (!this.dead && !this.workspace && !this.raf && !document.hidden)
       this.raf = requestAnimationFrame(this.tick)
   }
+  private releaseFence() {
+    if (this.pendingSample) this.softwareGL?.deleteSync(this.pendingSample)
+    this.pendingSample = null
+  }
+  // On a CPU renderer, queueing multiple old refinements can hold a new
+  // specimen behind seconds of work. Only defer idle samples. Interaction
+  // always submits immediately, and an untouched view reaches full quality.
+  private paintGallery(refining = false) {
+    const gl = this.softwareGL
+    if (gl && this.pendingSample) {
+      if (refining && gl.clientWaitSync(this.pendingSample, 0, 0) === gl.TIMEOUT_EXPIRED) return
+      this.releaseFence()
+    }
+    this.viewer.frame(this.state, refining)
+    if (gl && this.viewer.pipeline.samples < this.viewer.info.capacity)
+      this.pendingSample = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  }
   private tick = (now: number) => {
     this.raf = 0
     if (document.hidden || this.dead || this.workspace) return
@@ -198,7 +219,7 @@ export class App {
       this.changed = now
     }
     if (this.draw) {
-      this.viewer.frame(s)
+      this.paintGallery()
       this.draw = false
       this.display = false
       this.ui.refresh(this.viewer.info, this.modified())
@@ -210,7 +231,7 @@ export class App {
       now - this.changed >= 250 &&
       this.viewer.pipeline.samples < this.viewer.info.capacity
     ) {
-      this.viewer.frame(s, true)
+      this.paintGallery(true)
     }
     if (this.tweens.size || Math.abs(lift - s.lift) > 0) this.schedule()
     else if (!s.active && this.viewer.pipeline.samples < this.viewer.info.capacity) {
@@ -395,6 +416,7 @@ export class App {
       cancelAnimationFrame(this.raf)
       clearTimeout(this.wake)
       this.raf = this.wake = 0
+      this.releaseFence()
       if (name === 'bench') {
         this.bench ??= new Workspace(this.viewer, enter)
         this.bench.open()
@@ -640,6 +662,7 @@ export class App {
     this.bench?.dispose()
     this.controls.dispose()
     this.ui.dispose()
+    this.releaseFence()
     this.viewer.dispose()
   }
 }

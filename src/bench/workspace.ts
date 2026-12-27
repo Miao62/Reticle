@@ -50,7 +50,13 @@ export class Workspace {
   private surface: HTMLElement
   private side: HTMLElement
   private monitor: HTMLElement
-  private tray: HTMLElement
+  private instruments: HTMLElement
+  private chart: HTMLElement
+  private sight: HTMLElement
+  private aperture!: DOMRect
+  private immersive = false
+  private adjusting = false
+  private plotting = false
   private menu: HTMLElement
   private tip: HTMLElement
   private ghost: HTMLElement
@@ -67,6 +73,7 @@ export class Workspace {
   private observer: ResizeObserver
   private box!: DOMRect
   private sensorBox!: DOMRect
+  private sensorClip!: DOMRect
   private trayTop = 0
   private measure = true
   private plotKey = ''
@@ -94,7 +101,9 @@ export class Workspace {
     this.surface = this.el('.ob-stage')
     this.side = this.el('.ob-side')
     this.monitor = this.el('.ob-monitor')
-    this.tray = this.el('.ob-tray')
+    this.instruments = this.el('.ob-instruments')
+    this.sight = this.el('.ob-sight')
+    this.chart = this.el('.ob-plot')
     this.menu = this.el('#ob-menu')
     this.tip = this.el('#ob-tip')
     this.ghost = this.el('#ob-ghost')
@@ -117,7 +126,8 @@ export class Workspace {
     window.addEventListener('blur', this.finish, options)
     window.addEventListener('reticle-native', this.native, options)
     this.observer = new ResizeObserver(this.resize)
-    for (const el of [this.tray, this.surface, this.monitor, this.plot.canvas]) this.observer.observe(el)
+    for (const el of [this.instruments, this.sight, this.surface, this.monitor, this.plot.canvas])
+      this.observer.observe(el)
   }
   open() {
     if (this.active) return
@@ -207,13 +217,17 @@ export class Workspace {
     if (this.measure) {
       this.box = this.surface.getBoundingClientRect()
       this.sensorBox = this.monitor.getBoundingClientRect()
-      this.trayTop = this.tray.getBoundingClientRect().top - this.box.top
+      this.sensorClip = this.side.getBoundingClientRect()
+      this.aperture = this.sight.getBoundingClientRect()
+      this.trayTop = this.immersive
+        ? this.box.height
+        : (this.plotting ? this.chart : this.instruments).getBoundingClientRect().top - this.box.top
       this.measure = false
     }
     const s = this.setup,
       r = (this.reading = compute(s)),
       rays = bundles(r)
-    this.stage.render(s, r, rays, this.fast, this.box, this.sensorBox)
+    this.stage.render(s, r, rays, this.fast, this.box, this.sensorBox, this.aperture, this.sensorClip)
     const plotKey = JSON.stringify([s.elements, s.selected, s.layout])
     if (plotKey !== this.plotKey) {
       this.plotKey = plotKey
@@ -270,6 +284,30 @@ export class Workspace {
     s.selected = s.elements[(i + delta + n) % n].id
     this.invalidate()
   }
+  private presentation() {
+    const { immersive, adjusting, plotting } = this
+    this.hideMenu()
+    this.hideProbe()
+    this.root.classList.toggle('ob-clean', immersive)
+    this.root.classList.toggle('ob-adjusting', adjusting && !immersive)
+    this.root.classList.toggle('ob-plotting', plotting && !immersive)
+    this.el('[data-ob="adjust"]').setAttribute('aria-expanded', String(adjusting))
+    this.el('[data-ob="plot"]').setAttribute('aria-expanded', String(plotting))
+    this.el('#ob-controls').hidden = !adjusting
+    this.side.hidden = immersive
+    this.instruments.hidden = immersive
+    this.chart.hidden = !plotting || immersive
+    this.side.scrollTop = 0
+    this.surface.focus({ preventScroll: true })
+    this.resize()
+  }
+  private toggle(mode: string) {
+    this.finish()
+    if (mode === 'clean' || mode === 'leave') this.immersive = !this.immersive
+    else if (mode === 'plot' || mode === 'collapse') this.plotting = !this.plotting
+    else if (mode === 'adjust' || mode === 'dismiss') this.adjusting = !this.adjusting
+    this.presentation()
+  }
   private hideMenu() {
     this.menu.hidden = true
     this.el('[data-ob="menu"]').setAttribute('aria-expanded', 'false')
@@ -288,6 +326,7 @@ export class Workspace {
       return
     }
     this.hideMenu()
+    if (ob && ['clean', 'leave', 'adjust', 'plot', 'collapse', 'dismiss'].includes(ob)) return this.toggle(ob)
     if (ob === 'back') return this.close()
     if (ob === 'matter') return this.close('matter')
     if (ob === 'snapshots' || ob === 'help') return this.library.show(ob === 'help')
@@ -298,6 +337,8 @@ export class Workspace {
     if (add) return this.add(add as Kind)
     if (piece) {
       this.setup.selected = Number(piece)
+      this.adjusting = true
+      this.presentation()
       this.invalidate()
       return
     }
@@ -380,6 +421,7 @@ export class Workspace {
     const isPlot = target === this.plot.canvas,
       kind = b?.dataset.add as Kind | undefined
     if (b && !kind && !b.dataset.piece) return
+    if (!b && target.closest('.ob-instruments,.ob-pop')) return
     if ((!isPlot && !this.surface.contains(target)) || !this.box) return
     if (e.button !== 0 && e.button !== 2) return
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
@@ -419,7 +461,13 @@ export class Workspace {
   }
   private onRail(e: PointerEvent) {
     const r = this.plot.canvas.getBoundingClientRect()
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
+    if (
+      !this.chart.hidden &&
+      e.clientX >= r.left &&
+      e.clientX <= r.right &&
+      e.clientY >= r.top &&
+      e.clientY <= r.bottom
+    )
       return this.plot.position(e.clientX - r.left)
     const x = e.clientX - this.box.left,
       y = e.clientY - this.box.top
@@ -510,8 +558,14 @@ export class Workspace {
     if (g.mode === 'add' && g.kind) {
       if (!g.travel || g.lastValid !== undefined) this.add(g.kind, g.lastValid)
       else this.message('拖动到三维导轨或光路图上即可添加元件。')
-    } else if (g.mode === 'move') this.commit(g.start)
-    else this.refine()
+    } else if (g.mode === 'move') {
+      this.commit(g.start)
+      // A drag never moves the viewport. A deliberate click opens the fine controls.
+      if (!g.travel && !this.immersive && !this.adjusting) {
+        this.adjusting = true
+        this.presentation()
+      }
+    } else this.refine()
   }
   private finish = () => {
     this.endSlider()
@@ -558,7 +612,12 @@ export class Workspace {
       e.preventDefault()
       if (this.gesture) this.cancel()
       else if (!this.menu.hidden) this.hideMenu()
-      else if (!e.repeat) this.close()
+      else if (!e.repeat) {
+        if (this.immersive) this.toggle('leave')
+        else if (this.adjusting) this.toggle('dismiss')
+        else if (this.plotting) this.toggle('collapse')
+        else this.close()
+      }
       return
     }
     if (this.gesture || e.altKey) return
@@ -579,7 +638,11 @@ export class Workspace {
       return
     }
     if (e.repeat) return
-    if (e.key === 'Delete') this.remove()
+    if (e.code === 'KeyI') this.toggle('clean')
+    else if (e.code === 'KeyP' && !this.immersive) this.toggle('plot')
+    else if (e.code === 'KeyE' && !this.immersive) this.toggle('adjust')
+    else if (e.code === 'KeyL') this.el<HTMLButtonElement>('[data-ob="rays"]').click()
+    else if (e.key === 'Delete') this.remove()
     else if (e.code === 'KeyR') {
       this.setup.view = homeView()
       this.invalidate()

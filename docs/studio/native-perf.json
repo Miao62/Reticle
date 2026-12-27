@@ -1,0 +1,102 @@
+{
+  "width": 1427,
+  "height": 897,
+  "dpr": 2,
+  "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "exhibits": 17,
+  "qa": "undefined",
+  "memory": {
+    "gallery": {
+      "jsHeapMiB": 4.992,
+      "privateMiB": 612.27,
+      "gpuDedicatedMiB": 411.29,
+      "gpuSharedMiB": 4.07
+    },
+    "bench": {
+      "jsHeapMiB": 6.338,
+      "privateMiB": 839.54,
+      "gpuDedicatedMiB": 595.89,
+      "gpuSharedMiB": 8.45
+    },
+    "benchIdle": {
+      "jsHeapMiB": 6.338,
+      "privateMiB": 733.76,
+      "gpuDedicatedMiB": 499.81,
+      "gpuSharedMiB": 6.5
+    },
+    "dragged": {
+      "jsHeapMiB": 7.274,
+      "privateMiB": 898.85,
+      "gpuDedicatedMiB": 649.67,
+      "gpuSharedMiB": 10.16
+    },
+    "draggedIdle": {
+      "jsHeapMiB": 7.274,
+      "privateMiB": 893.27,
+      "gpuDedicatedMiB": 648.66,
+      "gpuSharedMiB": 9.16
+    },
+    "sixRoundtrips": {
+      "jsHeapMiB": 7.295,
+      "privateMiB": 947.47,
+      "gpuDedicatedMiB": 536.98,
+      "gpuSharedMiB": 8.43
+    },
+    "returned": {
+      "jsHeapMiB": 7.325,
+      "privateMiB": 843.91,
+      "gpuDedicatedMiB": 505.61,
+      "gpuSharedMiB": 8.37
+    },
+    "returnedIdle": {
+      "jsHeapMiB": 7.325,
+      "privateMiB": 750.37,
+      "gpuDedicatedMiB": 500.61,
+      "gpuSharedMiB": 8.37
+    }
+  },
+  "drag": {
+    "received": 180,
+    "inputIntervalMs": {
+      "count": 179,
+      "median": 12.5,
+      "p95": 14.9,
+      "max": 22.9
+    },
+    "readoutIntervalMs": {
+      "count": 179,
+      "median": 12.3,
+      "p95": 16.6,
+      "max": 23.8
+    },
+    "trustedPointerToReadoutMs": {
+      "count": 180,
+      "median": 1.9,
+      "p95": 3.4,
+      "max": 12.3
+    },
+    "trustedPointerToNextRafMs": {
+      "count": 180,
+      "median": 6.3,
+      "p95": 10.2,
+      "max": 14.9
+    }
+  },
+  "timestamp": "2026-12-27T09:19:31.993Z",
+  "openToReadoutMs": 398.69999999925494,
+  "twoRafSwitchMs": {
+    "gallery": {
+      "count": 6,
+      "median": 6.1,
+      "p95": 6.9,
+      "max": 6.9
+    },
+    "bench": {
+      "count": 6,
+      "median": 7.9,
+      "p95": 13.8,
+      "max": 13.8
+    }
+  }
+}

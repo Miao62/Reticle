@@ -34,7 +34,7 @@ export class Meter {
   private feedback(sim: Laboratory) {
     const b = sim.ball,
       m = sim.mode
-    const status = sim.paused ? '已暂停' : sim.playback < sim.rate ? '慢镜 0.25×' : '运行中'
+    const status = sim.paused ? '已暂停' : sim.rate < 1 ? '慢镜 ' + sim.rate + '×' : '运行中'
     if (this.status.textContent !== status) this.status.textContent = status
     let label = '',
       value = '',
@@ -49,8 +49,16 @@ export class Meter {
         label = '拉射'
         value = Math.hypot(t.grip.u, t.grip.v).toFixed(2) + ' m/s'
       } else if (e) {
-        label = '最近碰撞'
-        value = e.before.toFixed(3) + ' → ' + e.after.toFixed(3) + ' J　·　' + e.impulse.toFixed(2) + ' N·s'
+        label = e.simultaneous > 1 ? e.simultaneous + ' 处同时碰撞' : '最近碰撞'
+        value =
+          '总动能 ' +
+          e.before.toFixed(3) +
+          ' → ' +
+          e.after.toFixed(3) +
+          ' J　·　' +
+          (e.simultaneous > 1 ? '最大冲量 ' : '') +
+          e.impulse.toFixed(2) +
+          ' N·s'
       } else {
         label = t.fired ? '已发射' : '待发'
         value = '主球 ' + t.balls[0].mass.toFixed(2) + ' kg　·　靶球 ' + t.balls[1].mass.toFixed(2) + ' kg'
@@ -67,7 +75,12 @@ export class Meter {
       } else {
         if (b.baseFirst) label = m === 'gel' ? '落在底座' : '先触箱底'
         else label = m === 'gel' ? (sim.gel.broken ? '碎裂 · 27 块' : '弹性撞击') : '钢球入水'
-        value = '入射 ' + b.entry.toFixed(2) + ' m/s　·　' + b.energy.toFixed(2) + ' J'
+        value =
+          (m === 'gel' ? '法向相对速度 ' : '入射 ') +
+          b.entry.toFixed(2) +
+          ' m/s　·　' +
+          b.energy.toFixed(2) +
+          ' J'
       }
     }
     if (m === 'gel' && sim.gel.broken) {
@@ -90,14 +103,18 @@ export class Meter {
     this.report.querySelector('em')!.textContent = label
     this.report.querySelector('span')!.textContent = value
   }
+  clock(seconds: number) {
+    const value = seconds.toFixed(2) + ' s'
+    if (this.time.textContent !== value) this.time.textContent = value
+  }
   draw(sim: Laboratory, force: boolean) {
     const { trace, mode } = sim
     this.feedback(sim)
+    // Only throttle the chart. A paused frame must show its actual time.
+    this.clock(sim.time)
     const live = sim.ball?.active || (mode === 'collision' && sim.collision.fired)
     if (!force && this.recorded >= 0 && Math.abs(this.recorded - trace.index) < (live ? 1 : 3)) return
     this.recorded = trace.index
-    const t = sim.time
-    this.time.textContent = t.toFixed(2) + ' s'
     const { value, second } = sim.read()
     this.digits.querySelector('b')!.textContent = value.toFixed(mode === 'gel' ? 1 : 2)
     const measured = this.digits.querySelector('div:last-child b')!

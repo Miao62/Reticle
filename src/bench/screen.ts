@@ -21,7 +21,35 @@ function plate() {
       ctx.fillStyle = '#000'
       ctx.fillRect(0, 0, 100, 100)
       ctx.fillStyle = '#fff6d7'
-      if (pattern === 'letter') {
+      if (pattern === 'reticle') {
+        // The two traced points must sit on luminous features of the plate:
+        // the upper fiducial at (50,7), and the asymmetric spot at (78,86).
+        ctx.strokeStyle = '#fff6dc'
+        const circle = (radius: number, width: number, begin = 0, end = Math.PI * 2) => {
+          ctx.beginPath()
+          ctx.lineWidth = width
+          ctx.arc(50, 50, radius, begin, end)
+          ctx.stroke()
+        }
+        circle(39.5, 3.7, 1.2, 6.92)
+        circle(22, 2)
+        ctx.save()
+        ctx.translate(50, 50)
+        for (let i = 0; i < 48; i++) {
+          if (i < 5 || i > 8) {
+            const major = i % 12 === 0
+            ctx.fillRect(major ? -1.65 : -0.78, -36, major ? 3.3 : 1.56, major ? 29 : i % 3 === 0 ? 8 : 4)
+          }
+          ctx.rotate(Math.PI / 24)
+        }
+        ctx.restore()
+        ctx.beginPath()
+        ctx.moveTo(50, 0)
+        ctx.lineTo(57, 11)
+        ctx.lineTo(43, 11)
+        ctx.fill()
+        ctx.fillRect(47.5, 47.5, 5, 5)
+      } else if (pattern === 'letter') {
         ctx.beginPath()
         ctx.moveTo(18, 0)
         for (const [x, y] of [
@@ -58,7 +86,7 @@ function plate() {
           ctx.fillRect(31, 56 + 8 * i, 25, 4)
         }
       }
-      ctx.fillStyle = '#ff721e'
+      ctx.fillStyle = pattern === 'reticle' ? '#ff9931' : '#ff721e'
       ctx.beginPath()
       ctx.arc((0.5 + marker.right) * 100, (0.5 - marker.up) * 100, marker.radius * 100, 0, 2 * Math.PI)
       ctx.fill()

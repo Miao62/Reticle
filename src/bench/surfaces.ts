@@ -21,48 +21,60 @@ void main() {
   gl_Position=projectionMatrix*viewMatrix*p;
 }`
 
-/** Procedural black anodised breadboard. Analytic rings are filtered in
- * screen space to keep distant rows of tapped holes stable while orbiting. */
-export function breadboard() {
+/** Project a continuous backdrop through the active off-centre camera.
+ * Grounding and reflections are evaluated on the actual support plane,
+ * leaving the light sheets free to blend over the finished studio. */
+export function studioFloor() {
   const centers = { value: new Float32Array(capacity) }
   const mounts = { value: 0 }
   const material = new T.ShaderMaterial({
     uniforms: { centers, mounts },
-    vertexShader: vertex,
+    depthWrite: false,
+    depthTest: false,
+    vertexShader: `
+      varying vec2 coord;
+      varying vec3 look;
+      void main() {
+        coord=position.xy;
+        vec2 xy=(coord+projectionMatrix[2].xy)/vec2(projectionMatrix[0].x,projectionMatrix[1].y);
+        look=vec3(xy,-1.)*mat3(viewMatrix);
+        gl_Position=vec4(coord,0.,1.);
+      }`,
     fragmentShader: `
-      varying vec3 worldPos;
+      varying vec2 coord;
+      varying vec3 look;
       uniform float centers[${capacity}];
       uniform int mounts;
       float sq(float x){return x*x;}
       void main(){
-        vec2 p=worldPos.xz-vec2(500.,0.);
-        vec2 d=(fract(p/32.+.5)-.5)*32.;
-        float r=length(d);
-        float w=max(.025,.55*fwidth(r));
-        float hole=1.-smoothstep(3.05-w,3.05+w,r);
-        float bevel=exp(-sq((r-3.8)/(.45+.6*w)))*min(1.,.92/w);
-        float fall=exp(-sq((p.x+45.)/925.)-sq((p.y-25.)/475.));
-        float sheen=exp(-sq((p.x*.4-p.y+93.)/272.));
-        float uplight=exp(-sq((p.x-170.)/750.)-sq((p.y+425.)/430.));
-        float occlusion=1.-.94*exp(-sq(p.y/75.))*(1.-smoothstep(508.,582.,abs(p.x)));
-        float shadow=1.;
+        vec2 v=coord-vec2(-.07,.265);
+        float sweep=exp(-dot(v*vec2(1.27,1.38),v*vec2(1.27,1.38)));
+        float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5;
+        vec3 color=vec3(.016,.018,.022)+vec3(.052,.054,.054)*sweep+grain*.0014;
+        gl_FragColor=vec4(color,1.);
+        if(look.y>-.0001||cameraPosition.y<=-39.)return;
+        vec2 p=cameraPosition.xz+look.xz*((-39.-cameraPosition.y)/look.y)-vec2(500.,0.);
+        if (abs(p.x)>1200.||abs(p.y)>950.)return;
+        float d=max(0.,abs(p.x)-523.);
+        float contact=exp(-sq(d/10.)-sq(p.y/44.));
+        float ambient=exp(-sq(d/58.)-sq((p.y+7.)/76.));
+        float penumbra=exp(-sq(max(abs(p.x+16.)-505.,0.)/122.)-sq((p.y+49.)/116.));
+        float shade=(1.-.94*contact)*(1.-.78*ambient)*(1.-.52*penumbra);
+        float reflected=0.;
         for(int i=0;i<${capacity};i++){
           if(i>=mounts)break;
           vec2 q=p-vec2(centers[i]-500.,0.);
-          shadow=min(shadow,1.-.8*exp(-sq((q.x-12.)/31.)-sq((q.y-10.)/94.)));
+          shade*=1.-.43*exp(-sq((q.x-12.)/29.)-sq((q.y+24.)/88.));
+          reflected+=exp(-sq(q.x/19.)-sq((q.y-47.)/64.));
         }
-        float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5;
-        vec3 base=mix(vec3(.015,.017,.020),vec3(.046,.053,.064),.16+.84*sheen);
-        base+=vec3(.022,.021,.019)*uplight;
-        base=base*(1.-.91*hole)+bevel*vec3(.034,.038,.043)*clamp(.3+.18*d.y-.13*d.x,0.,1.);
-        base+=.003*grain;
-        vec3 haze=vec3(.013,.014,.018)+uplight*vec3(.029,.030,.032);
-        gl_FragColor=vec4(mix(haze,base*occlusion*shadow,fall),1.);
+        float sheen=exp(-sq((p.x+180.)/674.)-sq((p.y-156.)/189.));
+        color+=vec3(.007,.007,.007)*sheen+vec3(.017,.016,.014)*reflected;
+        gl_FragColor=vec4(color*shade,1.);
       }`
   })
-  const mesh = new T.Mesh(new T.PlaneGeometry(40000, 40000), material)
-  mesh.rotation.x = -Math.PI / 2
-  mesh.position.set(500, -39, 0)
+  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), material)
+  mesh.frustumCulled = false
+  mesh.renderOrder = -100
   return {
     mesh,
     update(s: Setup) {
@@ -87,13 +99,17 @@ export function glass() {
         vec3 v=normalize(cameraPosition-worldPos);
         vec3 n=normalize(normalW);
         vec3 r=reflect(-v,n);
-        float F=.04+.96*pow(1.-min(1.,abs(dot(n,v))),5.);
-        float band=stripe(r.y-.35*r.z+.18,.16)*smoothstep(-.85,.15,r.z);
-        float cool=stripe(r.z+.52*r.y+.36,.14);
-        float tip=stripe(r.y+.46*r.z-.68,.04);
-        vec3 light=vec3(.24,.57,.82)*(.23+.4*F)+vec3(.86,.97,1.)*band*1.4
-          +vec3(.15,.58,1.)*cool*.92+vec3(1.,.94,.82)*tip*2.;
-        float a=clamp(.14+F*.43+band*.44+cool*.34+tip*.56,.08,.83);
+        float F=.035+.965*pow(1.-min(1.,abs(dot(n,v))),4.5);
+        float band=stripe(r.y-.35*r.z+.18,.1)*smoothstep(-.85,.15,r.z);
+        float soft=stripe(r.y-.35*r.z+.18,.45)*.32;
+        float cool=stripe(r.z+.52*r.y+.36,.19);
+        float tip=stripe(r.y+.46*r.z-.68,.031);
+        float edge=pow(max(0.,1.-abs(dot(n,v))),2.);
+        float shell=stripe(r.z+.9*r.y-.25,.075);
+        vec3 light=vec3(.105,.167,.19)*(.4+.6*F)+vec3(.67,.83,.86)*(band*.65+soft)
+          +vec3(.18,.43,.5)*cool*.65+vec3(1.,.94,.81)*tip*1.6
+          +vec3(.32,.26,.45)*shell*.28+vec3(.11,.23,.19)*edge;
+        float a=clamp(.12+F*.64+band*.42+cool*.27+tip*.54+shell*.2,.08,.84);
         gl_FragColor=vec4(light,a);
       }`
   })
@@ -130,13 +146,13 @@ export function ruler() {
   canvas.height = 80
   const g = canvas.getContext('2d')!
   const surface = g.createLinearGradient(0, 0, 0, 80)
-  surface.addColorStop(0, '#b7b8b9')
-  surface.addColorStop(0.11, '#86898d')
-  surface.addColorStop(0.88, '#595d63')
-  surface.addColorStop(1, '#252831')
+  surface.addColorStop(0, '#bcbab2')
+  surface.addColorStop(0.11, '#8c8b85')
+  surface.addColorStop(0.88, '#656563')
+  surface.addColorStop(1, '#323332')
   g.fillStyle = surface
   g.fillRect(0, 0, 4096, 80)
-  g.fillStyle = '#090f17'
+  g.fillStyle = '#111315'
   g.font = 'bold 34px Consolas, monospace'
   g.textAlign = 'center'
   for (let i = 0; i <= 1000; i++) {

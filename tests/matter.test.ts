@@ -332,12 +332,12 @@ describe('Fixed simulation clock', () => {
     expect(lab.time).toBeCloseTo(stepTime, 8)
     lab.paused = false
     lab.rate = 0.25
-    expect(lab.advance(2 * stepTime)).toBe(0)
-    expect(lab.advance(2 * stepTime)).toBe(1)
+    expect(lab.advance(2 * stepTime)).toBe(2)
+    expect(lab.advance(2 * stepTime)).toBe(2)
     lab.water.depth = 43
     lab.select('air')
     lab.rate = 1
-    expect(lab.advance(900)).toBe(3)
+    expect(lab.advance(900)).toBe(7)
     lab.select('water')
     expect(lab.time).toBeCloseTo(2 * stepTime, 8)
     expect(lab.water.depth).toBe(43)

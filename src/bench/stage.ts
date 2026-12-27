@@ -15,21 +15,17 @@ void main(){
   vec2 uv=coord*2.-1.;
   float r2=dot(uv,uv);
   if(sensor){
-    c+=vec3(.003,.0055,.0085)*max(.21,1.-.35*r2);
+    c+=vec3(.024,.026,.026)*max(.32,1.-.41*r2);
   }else{
-    // Cool softbox falloff over the instrument, subdued at the edges.
-    vec2 v=uv-vec2(-.12,.32);
-    float sweep=exp(-dot(v*vec2(1.33,1.75),v*vec2(1.33,1.75)));
-    c+=vec3(.006,.007,.009)*sweep;
-    c*=1.-smoothstep(.42,2.,r2)*.56;
-    c+=vec3(.0018,.00195,.00225);
+    c+=vec3(.0016,.00175,.002);
+    c*=1.-smoothstep(.74,2.,r2)*.28;
   }
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
 export class Stage {
-  private camera = new T.PerspectiveCamera(24, 2, 1, 30000)
+  private camera = new T.PerspectiveCamera(21, 2, 1, 30000)
   private instrument: Instrument
   private beams = new Beams()
   readonly sensor = new Detector()
@@ -57,7 +53,15 @@ export class Stage {
     this.target = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: viewer.info.eco ? 0 : 4 })
     this.quad.frustumCulled = false
   }
-  private pose(v: CameraView, w: number, h: number) {
+  private pose(v: CameraView, box: DOMRect, frame: DOMRect) {
+    // Fit within the clear part of the full window while leaving the
+    // background continuous behind controls. Never fit to moving objects.
+    const w = box.width,
+      h = box.height
+    const fitX = Math.max(0.12, frame.width / w),
+      fitY = Math.max(0.12, frame.height / h)
+    const offsetX = (frame.left + frame.right - 2 * box.left) / w - 1
+    const offsetY = (frame.top + frame.bottom - 2 * box.top) / h - 1
     this.width = w
     this.height = h
     const camera = this.camera
@@ -81,8 +85,8 @@ export class Stage {
       }
     let distance = 600
     for (const p of corners) {
-      const x = Math.abs(p.dot(right)) / (camera.aspect * 0.91)
-      const y = Math.abs(p.dot(up)) / 0.76
+      const x = Math.abs(p.dot(right)) / (camera.aspect * fitX * 1.035)
+      const y = Math.abs(p.dot(up)) / (fitY * 1.05)
       distance = Math.max(distance, p.dot(dir) + Math.max(x, y) / tan)
     }
     let left = 0,
@@ -101,9 +105,13 @@ export class Stage {
     this.aim.set(v.center, 88, 0)
     camera.position.copy(this.aim).addScaledVector(dir, distance / v.zoom)
     camera.lookAt(this.aim)
+    // Scale depth precision with distance: front-plate layers are only
+    // tenths of a millimetre apart, even in an overview from metres away.
+    camera.near = Math.max(2, (distance / v.zoom) * 0.035)
+    camera.far = distance / v.zoom + 2500
     camera.updateProjectionMatrix()
-    camera.projectionMatrix.elements[8] = (left + rightEdge) * 0.5
-    camera.projectionMatrix.elements[9] = (top + bottom) * 0.5 + 0.018
+    camera.projectionMatrix.elements[8] = (left + rightEdge) * 0.5 - offsetX
+    camera.projectionMatrix.elements[9] = (top + bottom) * 0.5 + offsetY
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
     camera.updateMatrixWorld()
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -126,7 +134,7 @@ export class Stage {
   pick(x: number, y: number) {
     return this.instrument.pick((2 * x) / this.width - 1, 1 - (2 * y) / this.height, this.camera)
   }
-  private blit(box: DOMRect, texture: T.Texture, sensor: boolean) {
+  private blit(box: DOMRect, texture: T.Texture, clip?: DOMRect) {
     const r = this.viewer.r,
       W = r.domElement.width / innerWidth,
       H = r.domElement.height / innerHeight
@@ -134,21 +142,35 @@ export class Stage {
       y = Math.round((innerHeight - box.bottom) * H)
     const w = Math.round(box.right * W) - x,
       h = Math.round((innerHeight - box.top) * H) - y
+    // The canvas is behind the DOM. A scrolled detector must obey the
+    // inspector's overflow clip, without rescaling the live image.
+    const bottom = clip ? Math.max(y, Math.round((innerHeight - clip.bottom) * H)) : y
+    const top = clip ? Math.min(y + h, Math.round((innerHeight - clip.top) * H)) : y + h
+    if (top <= bottom) return
     r.setViewport(x, y, w, h)
-    r.setScissor(x, y, w, h)
+    r.setScissor(x, bottom, w, top - bottom)
     const u = this.quad.material.uniforms
     u.image.value = texture
-    u.sensor.value = sensor
+    u.sensor.value = !!clip
     r.render(this.quad, this.eye)
   }
-  render(s: Setup, reading: Reading, rays: Ray[], quick: boolean, box: DOMRect, screen: DOMRect) {
+  render(
+    s: Setup,
+    reading: Reading,
+    rays: Ray[],
+    quick: boolean,
+    box: DOMRect,
+    screen: DOMRect,
+    frame: DOMRect,
+    sensorClip: DOMRect
+  ) {
     if (!box.width || !box.height) return
     const r = this.viewer.r,
       auto = r.info.autoReset,
       clear = r.autoClear
     const w = Math.max(2, Math.round(box.width * this.viewer.info.ratio))
     const h = Math.max(2, Math.round(box.height * this.viewer.info.ratio))
-    this.pose(s.view, box.width, box.height)
+    this.pose(s.view, box, frame)
     this.instrument.sync(s)
     this.beams.update(s.rays ? rays : [], box.width, box.height)
     this.target.setSize(w, h)
@@ -162,9 +184,9 @@ export class Stage {
       r.autoClear = false
       r.clear()
       r.setScissorTest(true)
-      this.blit(box, this.target.texture, false)
+      this.blit(box, this.target.texture)
       if (screen.width && screen.bottom > 0 && screen.top < innerHeight)
-        this.blit(screen, this.sensor.target.texture, true)
+        this.blit(screen, this.sensor.target.texture, sensorClip)
       const pixels = w * h,
         samples = this.target.samples
       this.metrics = {

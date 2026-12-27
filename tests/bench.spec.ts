@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { pathToFileURL } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import type {} from '../src/main'
-import type { Layout, OpticsKey } from '../src/bench/model'
+import { homeView, type Layout, type OpticsKey } from '../src/bench/model'
 
 test.use({ viewport: { width: 1280, height: 800 }, contextOptions: { reducedMotion: 'reduce' } })
 const app = pathToFileURL('dist/Reticle.html').href + '?qa'
@@ -19,6 +19,7 @@ async function choose(p: Page, k: Layout) {
   await next(p)
 }
 async function set(p: Page, k: OpticsKey, v: number) {
+  if ((await ob(p, 'adjust').getAttribute('aria-expanded')) === 'false') await ob(p, 'adjust').click()
   await field(p, k).fill(String(v))
   await field(p, k).press('Enter')
   await next(p)
@@ -70,7 +71,9 @@ async function detector(p: Page) {
   })
 }
 async function ready(p: Page) {
-  await p.waitForFunction(() => document.body.dataset.warm === 'true')
+  // A cold driver may need more than the 15 s pointer action limit to
+  // compile all 17 gallery materials. Keep the full prewarm assertion.
+  await p.waitForFunction(() => document.body.dataset.warm === 'true', null, { timeout: 80000 })
   await p.locator('[data-go=bench]').click()
   await expect(p.locator('#ob-status')).toHaveText('已合焦')
 }
@@ -99,6 +102,8 @@ test.afterEach(async ({ page }) => {
 test('bench / direct 3D and 2D drags synchronize during pointer capture, undo is per gesture', async ({
   page: p
 }) => {
+  await ob(p, 'plot').click()
+  await next(p)
   const initial = await detector(p)
   expect(initial.dot).toBeGreaterThan(500)
   expect(initial.x).toBeCloseTo(-0.28 * 66, 0)
@@ -216,6 +221,13 @@ test('bench / relay reverses twice, iris closes, sliders, recorded detector and 
   await expect(p.locator('#ob-status')).toHaveText('已合焦')
   await choose(p, 'stop')
   await expect(p.locator('[data-value=blur]')).toHaveText('15.47 mm')
+  // Select the original asymmetric F plate for the independent analytic mask.
+  await ob(p, 'prev').click()
+  await ob(p, 'prev').click()
+  await p.locator('[data-pattern=letter]').click()
+  await ob(p, 'next').click()
+  await ob(p, 'next').click()
+  await next(p)
   await compareIrradiance(p)
   const wide = await detector(p)
   const slider = p.locator('[data-slider=diameter]')
@@ -238,6 +250,7 @@ test('bench / assemble from blank, place all types, cross, collide and delete', 
   expect((await state(p)).elements).toHaveLength(0)
   const add = (kind: string) => p.locator(`[data-add="${kind}"]`)
   await add('object').click()
+  await ob(p, 'adjust').click()
   await p.locator('[data-pattern=arrow]').click()
   await set(p, 'height', 44)
   await add('screen').click()
@@ -246,6 +259,8 @@ test('bench / assemble from blank, place all types, cross, collide and delete', 
   await set(p, 'f', -200)
   await expect(p.locator('#ob-class')).toHaveText('虚像 · 正立 · 缩小')
   expect((await detector(p)).light).toBe(0)
+  await ob(p, 'plot').click()
+  await next(p)
   const target = await plotPoint(p, 300)
   const start = await add('convex').boundingBox()
   await p.mouse.move(start!.x + 24, start!.y + 18)
@@ -288,7 +303,7 @@ test('bench / camera, snapshot, import validation, offline reload and undo resto
   await p.mouse.wheel(0, -150)
   await next(p)
   const view = (await state(p)).view
-  expect(view.yaw).not.toBe(29)
+  expect(view.yaw).not.toBe(homeView().yaw)
   expect(view.zoom).toBeGreaterThan(1)
   await ob(p, 'rays').click()
   await ob(p, 'labels').click()
@@ -338,7 +353,7 @@ test('bench / camera, snapshot, import validation, offline reload and undo resto
   await ob(p, 'top').click()
   expect((await state(p)).view.pitch).toBe(89.5)
   await p.keyboard.press('r')
-  expect((await state(p)).view.yaw).toBe(29)
+  expect((await state(p)).view.yaw).toBe(homeView().yaw)
 })
 test('bench / keyboard returns to the same gallery experiment, repeated opening and compact desktop', async ({
   page: p
@@ -409,13 +424,11 @@ test('bench / crowded 28-position rail, rejection at capacity and calibrated foc
       })
     }
   }
-  await p
-    .locator('#ob-file')
-    .setInputFiles({
-      name: 'dense.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(incoming))
-    })
+  await p.locator('#ob-file').setInputFiles({
+    name: 'dense.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(incoming))
+  })
   await expect(p.locator('dialog')).not.toBeVisible()
   await next(p)
   expect((await state(p)).elements).toHaveLength(28)
@@ -429,4 +442,133 @@ test('bench / crowded 28-position rail, rejection at capacity and calibrated foc
   await ob(p, 'undo').click()
   await next(p)
   expect((await detector(p)).light).toBeGreaterThan(0)
+})
+
+test('bench / observation, selection and immersion leave the optical state intact', async ({ page: p }) => {
+  await next(p)
+  await expect(p.locator('.ob-title .english')).toHaveText('Single Lens')
+  await expect(p.locator('.ob-plot')).toBeHidden()
+  await expect(p.locator('#ob-controls')).toBeHidden()
+  await expect(p.locator('.ob-labels')).toBeHidden()
+  const prior = await state(p)
+  expect(prior.elements[0]).toMatchObject({ target: 'reticle' })
+  const a = await stagePoint(p, 500)
+  await p.mouse.click(a.x, a.y)
+  await expect(field(p, 'f')).toBeVisible()
+  await p.keyboard.press('p')
+  await expect(p.locator('.ob-diagram')).toBeVisible()
+  const focus = await detector(p)
+  await p.keyboard.press('i')
+  await expect(p.locator('.ob-top')).toBeHidden()
+  await expect(p.locator('.ob-side')).toBeHidden()
+  await expect(p.locator('.ob-instruments')).toBeHidden()
+  await expect(p.locator('.ob-plot')).toBeHidden()
+  await expect(ob(p, 'leave')).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(field(p, 'distance')).toBeVisible()
+  await expect(p.locator('.ob-diagram')).toBeVisible()
+  await expect(p.locator('.ob-monitor')).toBeVisible()
+  await next(p)
+  expect(await detector(p)).toEqual(focus)
+  expect(await state(p)).toEqual(prior)
+  await p.keyboard.press('l')
+  expect((await state(p)).rays).toBe(false)
+  expect(await detector(p)).toEqual(focus)
+  await p.keyboard.press('Control+z')
+  expect(await state(p)).toEqual(prior)
+  await p.keyboard.press('Escape')
+  await expect(p.locator('#ob-controls')).toBeHidden()
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.ob-plot')).toBeHidden()
+  await expect(p.locator('#opticalBench')).toBeVisible()
+  const b = await stagePoint(p, 570)
+  await p.mouse.move(a.x, a.y)
+  await p.mouse.down()
+  await p.mouse.move(b.x, b.y, { steps: 8 })
+  await p.mouse.up()
+  await next(p)
+  await expect(p.locator('#ob-controls')).toBeHidden()
+  const x = (await state(p)).elements[1].x
+  expect(x).toBeCloseTo(570, -1)
+  expect(await stagePoint(p, 500)).toEqual(a)
+})
+test('bench / instrument controls remain reachable in compact and portrait windows', async ({ page: p }) => {
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+    [1024, 640],
+    [800, 540],
+    [430, 860],
+    [320, 568]
+  ]) {
+    await p.setViewportSize({ width, height })
+    await next(p)
+    await ob(p, 'adjust').click()
+    await next(p)
+    await expect(field(p, 'x')).toBeVisible()
+    await ob(p, 'plot').click()
+    await next(p)
+    const bad = await p.evaluate(() => {
+      const q = (s: string) => document.querySelector<HTMLElement>(s)!
+      const controls = [
+        '[data-ob=menu]',
+        '[data-ob=clean]',
+        '[data-ob=back]',
+        '[data-ob=snapshots]',
+        '[data-ob=plot]',
+        '[data-ob=adjust]',
+        '[data-ob=top]',
+        '[data-ob=labels]',
+        '[data-add=object]',
+        '[data-add=convex]',
+        '[data-add=concave]',
+        '[data-add=iris]',
+        '[data-add=screen]',
+        '.ob-diagram',
+        '[data-ob=dismiss]'
+      ]
+      const blocked = controls.filter((s) => {
+        const el = q(s),
+          r = el.getBoundingClientRect()
+        const p = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return !el.contains(p)
+      })
+      if (q('.ob-side').scrollWidth > q('.ob-side').clientWidth + 1) blocked.push('side width')
+      if (q('.ob-diagram').clientHeight < 52) blocked.push('diagram')
+      if (
+        innerWidth >= 1260 &&
+        innerHeight >= 790 &&
+        q('.ob-side').scrollHeight > q('.ob-side').clientHeight + 1
+      )
+        blocked.push('clipped readouts')
+      return blocked
+    })
+    expect(bad, width + '×' + height).toEqual([])
+    await ob(p, 'dismiss').click()
+    await ob(p, 'collapse').click()
+    await next(p)
+  }
+})
+
+test('bench / a partially scrolled live screen does not paint over the header', async ({ page: p }) => {
+  await p.setViewportSize({ width: 800, height: 392 })
+  await ob(p, 'adjust').click()
+  await p.mouse.move(12, 222)
+  await next(p)
+  const clip = await p.evaluate(() => {
+    const w = document.querySelector('.ob-monitor')!.getBoundingClientRect()
+    const s = document.querySelector('.ob-side')!.getBoundingClientRect()
+    return { x: Math.ceil(w.left) + 4, y: Math.floor(s.top) - 13, width: Math.floor(w.width) - 8, height: 12 }
+  })
+  const before = await p.screenshot({ clip })
+  await p.locator('.ob-side').evaluate((el) => {
+    const w = el.querySelector('.ob-monitor')!.getBoundingClientRect()
+    el.scrollTop = w.top - el.getBoundingClientRect().top + w.height / 2
+  })
+  await next(p)
+  const rect = (await p.locator('.ob-monitor').boundingBox())!
+  expect(rect.y).toBeLessThan(clip.y)
+  expect(rect.y + rect.height).toBeGreaterThan(clip.y + clip.height)
+  const after = await p.screenshot({ clip })
+  expect(Buffer.compare(before, after)).toBe(0)
 })

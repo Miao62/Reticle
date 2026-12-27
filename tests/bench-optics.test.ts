@@ -275,15 +275,16 @@ describe('mechanics and snapshots', () => {
       b = copy(a)
     b.view.yaw = -63.8
     b.rays = false
-    b.labels = false
+    b.labels = true
     insertPiece(b, 'concave', 200)
     h.record(a, b)
     const file = snapshot(b, '继像 · 镜组')
     expect(parse(JSON.stringify(file)).setup).toEqual(b)
     const restored = h.step(b)
     expect(restored).toEqual(a)
-    a.view.pitch = 15
-    expect(restored.view.pitch).toBe(20)
+    const originalPitch = a.view.pitch
+    a.view.pitch = 31
+    expect(restored.view.pitch).toBe(originalPitch)
     expect(h.step(restored, true)).toEqual(b)
     h.step(b)
     h.record(restored, a)

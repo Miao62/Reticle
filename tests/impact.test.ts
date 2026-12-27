@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { SteelBall } from '../src/matter/impact'
 import { Pool, W, H, DX, WATER_DT, baffleColumn } from '../src/matter/water'
 import { Tank, TW, TH } from '../src/matter/tank'
 import { Gel, EDGE, GEL_DT, N } from '../src/matter/gel'
@@ -239,7 +238,7 @@ describe('Gel deformation and fracture', () => {
     const f = new Fragments(EDGE),
       g = new Gel()
     g.reset(0.012)
-    f.split(g.p, g.v, N, new SteelBall('gel'))
+    f.split(g.p, g.v, N)
     for (const q of f.pieces) {
       expect(f.p[q.start + 1]).toBeCloseTo(q.cell.center.y + 0.012, 6)
       for (let j = 0; j < q.cell.vertices.length; j++)
@@ -427,7 +426,7 @@ describe('Continuous collision detection and impulse response', () => {
   })
 })
 describe('Impact clock and workspace isolation', () => {
-  it('slows only a live shot, stays completely still on pause and counts four microsteps per frame', () => {
+  it('keeps manual slow motion, stays still on pause and counts four microsteps per manual frame', () => {
     const lab = new Laboratory()
     lab.select('gel')
     lab.prepare(3)
@@ -436,6 +435,7 @@ describe('Impact clock and workspace isolation', () => {
     expect(lab.advance(0.2)).toBe(0)
     expect(lab.ball!.age).toBe(0)
     lab.paused = false
+    lab.rate = 0.25
     lab.advance(1 / 60)
     expect(lab.ball!.age).toBeCloseTo(1 / 240, 10)
     lab.advance(3 / 60)
@@ -458,5 +458,408 @@ describe('Impact clock and workspace isolation', () => {
     lab.restoreGel()
     expect(lab.gel.broken).toBe(false)
     expect(lab.time).toBe(0)
+  })
+})
+
+describe('Kinematics and contact regressions', () => {
+  it('lets a separating neighbour move away until the new collision reaches it', () => {
+    for (const reverse of [false, true]) {
+      const t = new ImpactTable()
+      t.setMaterial('steel')
+      Object.assign(t, { speed: 1, drag: 0, bounce: 100 })
+      t.launch()
+      t.balls.length = 3
+      const [a, b, c] = t.balls
+      a.x = -2 * RADIUS
+      b.x = 0
+      c.x = 2 * RADIUS
+      a.z = b.z = c.z = 0
+      c.vx = 0.1
+      const e = t.energy
+      if (reverse) t.balls.reverse()
+      t.step()
+      expect(a.vx).toBeCloseTo(0, 12)
+      expect(b.vx).toBeCloseTo(0.1, 12)
+      expect(c.vx).toBeCloseTo(1, 12)
+      expect(t.energy).toBeCloseTo(e, 12)
+      expect(t.saturated).toBe(0)
+      expect(t.collisions).toBe(2)
+    }
+  })
+  it('does not create energy when two collisions on a rail meet at the same instant', () => {
+    const t = new ImpactTable()
+    t.setMaterial('steel')
+    Object.assign(t, { speed: 2.5, drag: 0, bounce: 100 })
+    t.launch()
+    t.balls.length = 3
+    for (const [i, b] of t.balls.entries()) {
+      b.x = HALF_X - RADIUS - (2 - i) * 2 * RADIUS
+      b.vx = i === 1 ? -2.5 : 2.5
+      b.z = 0
+    }
+    const e = t.energy
+    t.step()
+    expect(t.energy).toBeCloseTo(e, 10)
+    expect(t.saturated).toBe(0)
+    expect(t.balls.every((b) => b.x <= HALF_X - RADIUS + 1e-9)).toBe(true)
+    for (let i = 1; i < t.balls.length; i++) {
+      expect(t.balls[i].x - t.balls[i - 1].x).toBeGreaterThan(2 * RADIUS - 1e-9)
+    }
+  })
+  it('matches an analytic drag trajectory and its collision time inside a step', () => {
+    const t = new ImpactTable()
+    t.arrange('head')
+    t.setMaterial('steel')
+    t.bounce = 100
+    t.drag = 0.83
+    t.launch()
+    const [a, b] = t.balls,
+      origin = a.x,
+      target = b.x
+    const distance = target - origin - 0.072
+    const time = -Math.log(1 - (distance * t.drag) / t.speed) / t.drag
+    steps(t, Math.ceil(time * 240) + 4)
+    expect(t.last!.time).toBeCloseTo(time, 11)
+    expect(a.x).toBeCloseTo(origin + distance, 11)
+    expect(b.vx).toBeCloseTo(t.speed * Math.exp(-t.drag * t.time), 11)
+    expect(b.x).toBeCloseTo(target + (t.speed * (1 - Math.exp(-t.drag * t.time))) / t.drag - distance, 11)
+  })
+  it('resolves two simultaneous diagonal contacts analytically, independently of ball order', () => {
+    for (const reverse of [true, false]) {
+      const t = new ImpactTable()
+      t.setMaterial('steel')
+      t.drag = 0
+      t.bounce = 100
+      t.launch()
+      t.balls.length = 3
+      const [a, b, c] = t.balls
+      a.x = 0
+      const cos = Math.sqrt(3) / 2
+      b.x = c.x = cos * 0.072
+      b.z = 0.036
+      c.z = -b.z
+      if (reverse) t.balls.reverse()
+      const impulsePerMass = (2 * cos * t.speed) / (1 + 2 * cos ** 2)
+      t.step()
+      expect(a.vx).toBeCloseTo(t.speed - 2 * cos * impulsePerMass, 11)
+      expect(a.vz).toBeCloseTo(0, 11)
+      expect(b.vx).toBeCloseTo(impulsePerMass * cos, 11)
+      expect(c.vz).toBeCloseTo(-impulsePerMass * 0.5, 11)
+      expect(t.last?.simultaneous).toBe(2)
+      expect(t.events).toHaveLength(2)
+      expect(t.totalMomentum.x).toBeCloseTo(a.mass * t.speed, 11)
+      expect(t.energy).toBeCloseTo(t.initial, 11)
+    }
+  })
+  it('preserves the centre line and a mirrored rack after multiple bounces', () => {
+    for (const bounce of [0, 52, 92, 100]) {
+      const t = new ImpactTable()
+      t.bounce = bounce
+      t.launch()
+      let lateral = 0
+      for (let k = 0; k < 240; k++) {
+        t.step()
+        for (const [i, j] of [
+          [0, 0],
+          [1, 1],
+          [2, 3],
+          [4, 6],
+          [5, 5]
+        ]) {
+          const a = t.balls[i],
+            b = t.balls[j]
+          lateral = Math.max(lateral, Math.hypot(a.x - b.x, a.z + b.z))
+        }
+      }
+      expect(lateral).toBeLessThan(1e-9)
+      expect(t.saturated).toBe(0)
+    }
+  })
+  it('supports a stationary ball at a rail and an exact corner strike', () => {
+    const t = new ImpactTable()
+    t.arrange('head')
+    t.drag = 0
+    t.bounce = 100
+    t.launch()
+    const [a, b] = t.balls
+    b.x = HALF_X - RADIUS
+    a.x = b.x - 2 * RADIUS
+    t.step()
+    expect(a.vx).toBeCloseTo(-t.speed, 10)
+    expect(b.vx).toBeCloseTo(0, 10)
+    expect(t.wallHits).toBe(1)
+    expect(t.collisions).toBe(1)
+    t.balls.length = 1
+    a.x = HALF_X - RADIUS - 0.001
+    a.z = HALF_Z - RADIUS - 0.002
+    a.vx = 1
+    a.vz = 2
+    t.step()
+    expect(t.wallHits).toBe(3)
+    expect(a.vx).toBeCloseTo(-1, 11)
+    expect(a.vz).toBeCloseTo(-2, 11)
+  })
+  it('resolves the inelastic stack of five aluminium targets against a rail without exhausting the step', () => {
+    const t = new ImpactTable()
+    t.arrange('chain')
+    t.setMaterial('aluminium')
+    Object.assign(t, { speed: 2.5, drag: 0, bounce: 60 })
+    t.launch()
+    let maxGain = 0,
+      minGap = Infinity
+    for (let i = 0; i < 2400; i++) {
+      const e = t.energy
+      t.step()
+      maxGain = Math.max(maxGain, t.energy - e)
+      for (let k = 1; k < t.balls.length; k++)
+        minGap = Math.min(minGap, t.balls[k].x - t.balls[k - 1].x - 0.072)
+    }
+    expect(t.saturated).toBe(0)
+    expect(t.time).toBeCloseTo(10, 9)
+    expect(t.wallHits).toBeGreaterThan(0)
+    expect(maxGain).toBeLessThan(1e-9)
+    expect(minGap).toBeGreaterThan(-1e-8)
+    expect(t.energy).toBeLessThan(t.initial)
+  })
+  it('does not erase a moving state on click, or overwrite placement on a pull', () => {
+    const t = new ImpactTable()
+    t.arrange('head')
+    t.launch()
+    const a = t.balls[0],
+      home = a.x
+    steps(t, 30)
+    const time = t.time,
+      energy = t.energy,
+      x = a.x
+    t.grab(0, a.x, 0)
+    t.release()
+    t.grab(0, a.x, 0)
+    t.dragTo(0.01, 0.08)
+    t.release(true)
+    expect([a.x, t.time, t.energy]).toEqual([x, time, energy])
+    t.sling = true
+    t.grab(0, a.x, 0)
+    t.dragTo(a.x - 0.01, -0.08)
+    t.release()
+    expect(t.balls[0].vz).toBeGreaterThan(0)
+    t.restore()
+    expect(t.balls[0].x).toBe(home)
+  })
+  it('keeps a constant clock through fracture for mixed refresh rates and uneven foreground frames', () => {
+    const lab = new Laboratory()
+    lab.select('gel')
+    for (const rate of [1, 0.5, 0.25]) {
+      lab.reset()
+      lab.rate = rate
+      lab.prepare(3)
+      lab.launch()
+      let wall = 0
+      for (let i = 0; i < 28; i++) {
+        const dt = [1 / 144, 1 / 60, 0.092, 0.024, 1 / 90, 1 / 165, 0.008][i % 7]
+        wall += dt
+        lab.advance(dt)
+        expect(lab.playback).toBe(rate)
+        expect(lab.time).toBeCloseTo(Math.floor(240 * rate * wall + 1e-9) / 240, 10)
+        expect(lab.ball?.age).toBeCloseTo(lab.time, 10)
+        expect(lab.trace.index).toBe(Math.floor(60 * rate * wall + 1e-9))
+      }
+      expect(lab.gel.broken).toBe(true)
+    }
+  })
+  it('does not lose the substep remainder when a steel ball joins moving gel or water', () => {
+    const lab = new Laboratory()
+    for (const mode of ['water', 'tank', 'gel'] as const) {
+      lab.select(mode)
+      lab.reset()
+      lab.prepare(1)
+      const t0 = lab.time
+      expect(lab.advance(0.003)).toBe(0)
+      lab.launch()
+      expect(lab.advance(0.002)).toBe(1)
+      expect(lab.time - t0).toBeCloseTo(1 / 240, 9)
+    }
+  })
+  it('uses the same g for the ball and gel and conserves flight time after impact', () => {
+    for (const g of [1, 9.81, 20]) {
+      const gel = new Gel()
+      gel.gravity = g
+      gel.reset(0.085)
+      gel.prepare(0)
+      const b = gel.ball,
+        height = b.y
+      b.fire()
+      for (let i = 1; i <= 16; i++) {
+        gel.step()
+        const t = i / 240
+        expect(b.y).toBeCloseTo(height - (g * t * t) / 2, 11)
+        expect(b.vy).toBeCloseTo(-g * t, 11)
+        expect(gel.height() / 100).toBeCloseTo(0.185 - (g * t * t) / 2, 5)
+      }
+      // A detached ball is again in free flight, with no air braking.
+      b.y = 0.26
+      b.touch(0.13)
+      b.vx = 0.15
+      b.vy = 0
+      steps(gel, 18)
+      expect(b.vx).toBeCloseTo(0.15, 11)
+      expect(b.y).toBeCloseTo(0.26 - (g * (18 / 240) ** 2) / 2, 11)
+    }
+  })
+  it('does not break a co-moving surface even in free fall at high g', () => {
+    for (const gravity of [0, 1, 9.81, 20]) {
+      const g = new Gel()
+      g.reset(0.06)
+      g.gravity = gravity
+      g.prepare(3)
+      g.ball.fire()
+      g.ball.y = 0.16 + g.ball.r - 0.00001
+      for (let i = 1; i < g.v.length; i += 3) g.v[i] = g.ball.vy
+      steps(g, 4)
+      expect(g.ball.hit).toBe(true)
+      expect(g.ball.entry).toBeLessThan(0.00001)
+      expect(g.broken).toBe(false)
+    }
+  })
+  it('measures first contact against the unloaded surface at all four strengths', () => {
+    const g = new Gel()
+    for (const [gravity, firmness] of [
+      [1, 46],
+      [9.81, 46],
+      [20, 1],
+      [20, 100]
+    ]) {
+      for (let tier = 0; tier < 4; tier++) {
+        Object.assign(g, { gravity, firmness })
+        g.reset()
+        steps(g, 180)
+        g.prepare(tier)
+        const b = g.ball,
+          height = b.y
+        b.fire()
+        while (!b.hit && b.age < 1) g.step()
+        expect(b.hit).toBe(true)
+        expect(b.baseFirst).toBe(false)
+        const reference = Math.sqrt(b.initialSpeed ** 2 + 2 * gravity * (height - b.hitY - b.r))
+        // The indicated speed is a normal displacement over a 1/240 s
+        // interval, compared here to a point crossing a stationary plane.
+        expect(Math.abs(b.entry - reference)).toBeLessThan(gravity / 480 + 0.003)
+      }
+    }
+  })
+  it('matches the cut momentum, adds no kinetic energy or instantaneous braking', () => {
+    const gel = new Gel()
+    gel.reset()
+    steps(gel, 120)
+    gel.prepare(3)
+    gel.ball.fire()
+    let prev = 0
+    for (let k = 0; k < 20 && !gel.broken; k++) {
+      prev = gel.ball.vy
+      gel.step()
+    }
+    expect(Math.abs(gel.ball.vy - prev)).toBeLessThan(0.4)
+    const f = gel.fragments!
+    const old = [0, 0, 0],
+      actual = [0, 0, 0]
+    let before = 0,
+      after = 0
+    gel.v.forEach((v, i) => {
+      old[i % 3] += v / 216
+      before += (v * v) / 432
+    })
+    for (const part of f.pieces) {
+      for (let i = part.start; i < part.end; i++) {
+        actual[i % 3] += f.v[i] * part.nodalMass
+        after += 0.5 * f.v[i] ** 2 * part.nodalMass
+      }
+    }
+    for (let k = 0; k < 3; k++) expect(actual[k]).toBeCloseTo(old[k], 7)
+    expect(after).toBeLessThanOrEqual(before + 1e-7)
+  })
+})
+
+describe('Impact symmetry and relaxation', () => {
+  it('keeps centred elastic hits on axis and reflects eccentric hits through the centre', () => {
+    const gel = new Gel()
+    for (const tier of [0, 1, 2]) {
+      gel.reset()
+      steps(gel, 180)
+      gel.prepare(tier)
+      gel.ball.fire()
+      let drift = 0
+      for (let i = 0; i < 300; i++) {
+        gel.step()
+        drift = Math.max(drift, Math.hypot(gel.ball.x, gel.ball.z))
+      }
+      expect(drift).toBeLessThan(1e-8)
+      expect(gel.ball.y).toBeGreaterThan(0.08)
+    }
+    const a = new Gel(),
+      b = new Gel()
+    for (const [sign, g] of [
+      [1, a],
+      [-1, b]
+    ] as const) {
+      g.reset()
+      steps(g, 120)
+      g.prepare(2)
+      g.aim(0.028 * sign, -0.012 * sign)
+      g.ball.fire()
+      steps(g, 65)
+    }
+    expect(a.ball.x).toBeGreaterThan(0.035)
+    expect(a.ball.x).toBeCloseTo(-b.ball.x, 8)
+    expect(a.ball.y).toBeCloseTo(b.ball.y, 8)
+    expect(a.ball.z).toBeCloseTo(-b.ball.z, 8)
+    expect(a.ball.entry).toBeCloseTo(b.ball.entry, 8)
+  })
+  it('does not launch soft fragments with extra energy when compressed against the plate', () => {
+    for (const tier of [2, 3]) {
+      const gel = new Gel(),
+        b = gel.ball
+      gel.gravity = 20
+      gel.firmness = 1
+      gel.reset()
+      steps(gel, 180)
+      gel.prepare(tier)
+      b.fire()
+      // Compare kinetic + gravitational terms. The equilibrium cage also
+      // stores elastic strain, so this bound is a regression check, not an
+      // assertion of exact energy conservation by a dissipative XPBD solver.
+      const energy = () => {
+        const f = gel.fragments
+        let sum = b.mass * (b.speed ** 2 / 2 + 20 * b.y)
+        const { p, v } = f ?? gel
+        const term = (i: number) => 20 * p[i + 1] + (v[i] ** 2 + v[i + 1] ** 2 + v[i + 2] ** 2) * 0.5
+        if (!f) for (let i = 0; i < p.length; i += 3) sum += term(i) / 216
+        else
+          for (const part of f.pieces)
+            for (let i = part.start; i < part.end; i += 3) sum += part.nodalMass * term(i)
+        return sum
+      }
+      const initial = energy()
+      let excess = 0,
+        peak = 0
+      for (let i = 0; i < 180; i++) {
+        gel.step()
+        if (!gel.broken) continue
+        excess = Math.max(excess, energy() - initial)
+        peak = Math.max(peak, gel.height())
+      }
+      expect(gel.broken).toBe(true)
+      expect(excess).toBeLessThan(0.01)
+      expect(peak).toBeLessThan(16)
+    }
+  })
+  it('tosses the existing body without teleporting and permits flight above the old invisible ceiling', () => {
+    const gel = new Gel()
+    gel.reset(0.15)
+    const before = gel.p.slice()
+    gel.toss()
+    expect(gel.p).toEqual(before)
+    gel.gravity = 1
+    steps(gel, 32)
+    expect(gel.height()).toBeGreaterThan(34)
+    expect(gel.strain()).toBeLessThan(0.01)
   })
 })

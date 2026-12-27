@@ -122,6 +122,8 @@ console.log('Two-body references', data.reference)
 let maxGain = 0,
   drift = 0,
   maxOverlap = 0,
+  mirrorError = 0,
+  saturated = 0,
   wall = 0,
   n = 0
 for (const pattern of ['head', 'glance', 'chain', 'rack'])
@@ -136,6 +138,19 @@ for (const pattern of ['head', 'glance', 'chain', 'rack'])
         const old = t.energy
         t.step()
         maxGain = Math.max(maxGain, t.energy - old)
+        if (j < 240 && pattern === 'rack') {
+          for (const [i, k] of [
+            [0, 0],
+            [1, 1],
+            [2, 3],
+            [4, 6],
+            [5, 5]
+          ]) {
+            const a = t.balls[i],
+              b = t.balls[k]
+            mirrorError = Math.max(mirrorError, Math.hypot(a.x - b.x, a.z + b.z))
+          }
+        }
         if (e === 100) drift = Math.max(drift, Math.abs(t.energy - t.initial))
         for (let i = 0; i < t.balls.length; i++) {
           const b = t.balls[i]
@@ -146,11 +161,15 @@ for (const pattern of ['head', 'glance', 'chain', 'rack'])
           wall = Math.max(wall, Math.abs(b.x) + 0.036 - 0.36, Math.abs(b.z) + 0.036 - 0.195)
         }
       }
+      saturated += t.saturated
       n++
     }
+assert(saturated === 0 && mirrorError < 1e-6)
 assert(maxGain < 1e-9 && drift < 1e-9 && maxOverlap < 1e-6 && wall < 1e-8)
 data.stress.table = {
   cases: n,
+  saturated,
+  mirrorErrorFirstSecondM: mirrorError,
   secondsPerCase: 10,
   maxGainJ: maxGain,
   maxDriftJ: drift,
@@ -158,15 +177,96 @@ data.stress.table = {
   wallOverlapM: wall
 }
 
+// Touching balls include both closing and already separating contacts.
+// Audit only the first 1/240 s so drift cannot mask an instantaneous gain.
+const packed = {
+  triples: 0,
+  chains: 0,
+  reversedChains: 0,
+  maxGainJ: 0,
+  elasticDriftJ: 0,
+  maxOverlapM: 0,
+  maxMomentumError: 0,
+  maxOrderErrorMps: 0,
+  saturated: 0
+}
+function cluster(velocities, metal, bounce, wall, reverse = false) {
+  const t = new ImpactTable()
+  t.setMaterial(metal)
+  t.bounce = bounce
+  t.drag = 0
+  t.launch()
+  t.balls.length = velocities.length
+  const line = t.balls.slice()
+  for (const [i, b] of line.entries()) {
+    b.z = b.vz = 0
+    b.x = (wall ? 0.324 : 0.131) - (line.length - 1 - i) * 0.072
+    b.vx = velocities[i]
+  }
+  if (reverse) t.balls.reverse()
+  const energy = t.energy,
+    momentum = t.totalMomentum.x
+  t.step()
+  packed.maxGainJ = Math.max(packed.maxGainJ, t.energy - energy)
+  if (bounce === 100) packed.elasticDriftJ = Math.max(packed.elasticDriftJ, Math.abs(t.energy - energy))
+  if (!wall)
+    packed.maxMomentumError = Math.max(packed.maxMomentumError, Math.abs(t.totalMomentum.x - momentum))
+  packed.saturated += t.saturated
+  for (const [i, b] of line.entries()) {
+    packed.maxOverlapM = Math.max(
+      packed.maxOverlapM,
+      Math.abs(b.x) - 0.324,
+      i ? line[i - 1].x + 0.072 - b.x : 0
+    )
+  }
+  return line.map((b) => b.vx)
+}
+const velocities = [1, 0, 0.1, -1, -0.1, 1.3, 2.5, -2.5]
+for (const a of velocities)
+  for (const b of velocities)
+    for (const c of velocities)
+      for (const metal of ['steel', 'aluminium'])
+        for (const e of [0, 20, 60, 92, 100])
+          for (const wall of [true, false]) {
+            cluster([a, b, c], metal, e, wall)
+            packed.triples++
+          }
+
+let seed = 152130
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+  return seed / 4294967296
+}
+for (let i = 0; i < 8000; i++) {
+  const speeds = Array.from({ length: 3 + (i % 5) }, () => (random() < 0.19 ? 0 : random() * 5 - 2.5))
+  const metal = ['steel', 'brass', 'aluminium'][i % 3]
+  const e = [0, 5, 10, 15, 25, 40, 60, 75, 95, 100][Math.floor(i / 5) % 10]
+  const wall = random() > 0.3
+  const direct = cluster(speeds, metal, e, wall)
+  const reversed = cluster(speeds, metal, e, wall, true)
+  packed.chains++
+  packed.reversedChains++
+  packed.maxOrderErrorMps = Math.max(
+    packed.maxOrderErrorMps,
+    ...direct.map((v, k) => Math.abs(v - reversed[k]))
+  )
+}
+assert(packed.saturated === 0 && packed.maxOrderErrorMps < 1e-9)
+assert(packed.maxMomentumError < 1e-9 && packed.maxOverlapM < 1e-8)
+assert(packed.maxGainJ < 1e-9 && packed.elasticDriftJ < 1e-9)
+data.stress.packed = packed
+
 let shatters = 0,
   partial = 0,
   volumeError = 0,
   shots = 0
+const breaksByLevel = [0, 0, 0, 0]
+const flight = { samples: 0, maxHeightErrorM: 0, maxSpeedErrorMps: 0 }
 for (const gravity of [1, 9.81, 20])
   for (const firmness of [1, 46, 100])
     for (const z of [0, 0.033])
       for (const x of [0, -0.034, 0.034])
-        for (const level of [0, 2, 3]) {
+        for (const level of [0, 1, 2, 3]) {
           const g = new Gel()
           Object.assign(g, { gravity, firmness })
           g.reset()
@@ -174,8 +274,22 @@ for (const gravity of [1, 9.81, 20])
           g.prepare(level)
           g.aim(x, z)
           g.ball.fire()
+          const initialHeight = g.ball.y
+          const downward = [0, 0.64, 1.18, 2.62][level]
           for (let i = 0; i < 230; i++) {
             g.step()
+            if (!g.ball.hit) {
+              // Evaluate the exact solution from the original release state.
+              // Use the sample number, not the ball's own elapsed time.
+              const t = (i + 1) / 240
+              const y = initialHeight - downward * t - 0.5 * gravity * t * t
+              flight.samples++
+              flight.maxHeightErrorM = Math.max(flight.maxHeightErrorM, Math.abs(g.ball.y - y))
+              flight.maxSpeedErrorMps = Math.max(
+                flight.maxSpeedErrorMps,
+                Math.abs(g.ball.vy + downward + gravity * t)
+              )
+            }
             const obj = g.fragments ?? g
             if (i % 12 === 0) {
               assert(obj.p.every(Number.isFinite) && obj.v.every(Number.isFinite))
@@ -184,6 +298,7 @@ for (const gravity of [1, 9.81, 20])
           }
           assert(g.ball.hit)
           if (g.broken) {
+            breaksByLevel[level]++
             const vol = g.fragments.pieces.reduce((s, p) => s + p.cell.volume, 0)
             volumeError = Math.max(volumeError, Math.abs(vol - 0.001))
             if (level === 3) shatters++
@@ -194,7 +309,16 @@ for (const gravity of [1, 9.81, 20])
           shots++
         }
 assert(volumeError < 1e-12)
-data.stress.gel = { shots, topLevelBreaks: shatters, otherBreaks: partial, partitionErrorM3: volumeError }
+assert(shots === 216 && flight.samples > 1000)
+assert(flight.maxHeightErrorM < 1e-10 && flight.maxSpeedErrorMps < 1e-10)
+data.stress.gel = {
+  shots,
+  topLevelBreaks: shatters,
+  otherBreaks: partial,
+  breaksByLevel,
+  flight,
+  partitionErrorM3: volumeError
+}
 
 const tank = new Tank()
 tank.fill = 60

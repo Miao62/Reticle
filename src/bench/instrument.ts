@@ -6,7 +6,7 @@ import { makeRig } from '../render/studio'
 import type { Detector } from './screen'
 import type { Setup, ElementSpec } from './model'
 import { capacity, isLens } from './model'
-import { blades, breadboard, glass, ruler } from './surfaces'
+import { blades, studioFloor, glass, ruler } from './surfaces'
 import { detector } from './optics'
 
 export const axis = 154
@@ -21,7 +21,7 @@ type Batch = { mesh: T.InstancedMesh; owners: number[] }
  * Editing an aperture or crossing two mounts never recreates GL buffers. */
 export class Instrument {
   readonly scene = new T.Scene()
-  private floor = breadboard()
+  private floor = studioFloor()
   private ruler = ruler()
   private temp = new T.Object3D()
   private raycaster = new T.Raycaster()
@@ -44,21 +44,21 @@ export class Instrument {
   constructor(environment: T.Texture, sensor: Detector) {
     this.scene.environment = environment
     this.scene.environmentIntensity = 1.62
-    this.scene.background = new T.Color(0.013, 0.014, 0.018)
+    this.scene.background = new T.Color(0, 0, 0)
     this.scene.add(this.floor.mesh)
-    this.scene.add(new T.HemisphereLight(0xd9e8ff, 0x91816d, 0.76))
+    this.scene.add(new T.HemisphereLight(0xeceef2, 0x867d72, 0.72))
     for (const e of makeRig(1).slice(0, 3)) {
       const l = new T.DirectionalLight(new T.Color().setRGB(e.radiance.x, e.radiance.y, e.radiance.z), 2.65)
       l.position.copy(e.center)
       this.scene.add(l)
     }
     this.mat = {
-      graphite: material(0x565c63, 0.78, 0.31),
-      enamel: material(0x252b33, 0.44, 0.42),
-      edge: material(0x88919e, 0.84, 0.28),
-      chrome: material(0xc0c8d0, 0.91, 0.205),
-      brass: material(0xe5b966, 0.78, 0.29),
-      black: material(0x111319, 0.25, 0.49),
+      graphite: material(0x504f4d, 0.81, 0.33),
+      enamel: material(0x222427, 0.58, 0.4),
+      edge: material(0x96958f, 0.81, 0.26),
+      chrome: material(0xcfd0cf, 0.92, 0.19),
+      brass: material(0xd2aa67, 0.82, 0.27),
+      black: material(0x111215, 0.34, 0.43),
       lit: ink(0xffc560),
       pale: ink(0xc2cbd1),
       scale: ink(0xffffff, this.ruler),
@@ -67,8 +67,8 @@ export class Instrument {
       print: ink(0xffffff, sensor.plate.texture),
       detector: ink(0xffffff, sensor.target.texture)
     }
-    this.mat.print.color.multiplyScalar(2.6)
-    this.mat.detector.color.multiplyScalar(1.38)
+    this.mat.print.color.multiplyScalar(1.78)
+    this.mat.detector.color.multiplyScalar(1.51)
     this.mat.graphite.side = T.DoubleSide
     this.mat.edge.side = T.DoubleSide
   }
@@ -155,6 +155,9 @@ export class Instrument {
     this.put('post', 'graphite', x, 43, 0, 10.3, 14, 10.3)
     this.put('post', 'chrome', x, (50 + end) / 2, 0, 6.8, end - 50 + 4, 6.8)
     this.put('post', 'edge', x, 50, 0, 10.6, 2, 10.6)
+    this.put('post', 'enamel', x, 30, 0, 12.14, 5.2, 12.14)
+    this.put('post', 'black', x, 52, 0, 7.4, 1.9, 7.4)
+    this.put('post', 'edge', x, 25.1, 0, 12.5, 1.1, 12.5)
     this.put('post', 'graphite', x, end - 4, 0, 9.6, 12, 9.6)
     this.put('post', accent, x, end - 10, 0, 9.8, 2, 9.8)
     this.put('bolt', 'enamel', x, 41, 12, 5.2, 12, 5.2, half)
@@ -184,6 +187,8 @@ export class Instrument {
     const r = iris ? 76 : p.diameter / 2
     const R = r / 0.955
     this.put('band', 'graphite', x, axis, 0, R * 1.04, 15, R * 1.04, 0, 0, half)
+    this.put('band', 'enamel', x, axis, 0, R * 1.045, 6.2, R * 1.045, 0, 0, half)
+    this.put('trim', 'brass', x, axis, 0, R * 1.041, R * 1.041, R * 1.041, 0, half)
     this.put('band', 'edge', x, axis, 0, r, 14, r, 0, 0, half)
     for (const i of [-1, 1]) {
       this.put('hoop', 'graphite', x + i * 6.9, axis, 0, R, R, R, 0, half)

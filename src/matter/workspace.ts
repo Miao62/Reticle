@@ -227,12 +227,14 @@ export class MatterWorkspace {
   }
   private transport() {
     const { paused, rate } = this.sim
+    this.meter.clock(this.sim.time)
     const pause = this.el('[data-ml="pause"]')
     pause.innerHTML = pic(paused ? 'start' : 'pause')
     pause.title = paused ? '继续 (空格)' : '暂停 (空格)'
     pause.setAttribute('aria-label', pause.title)
     this.root.classList.toggle('ml-paused', paused)
     this.el('.ml-state').textContent = paused ? '已暂停' : '运行中'
+    this.root.querySelector('[data-ml="slow"]')?.setAttribute('aria-pressed', String(rate === 0.25))
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-rate]'))
       b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === rate))
   }
@@ -301,6 +303,7 @@ export class MatterWorkspace {
     if (rate) {
       sim.rate = Number(rate)
       this.transport()
+      this.invalidate()
     } else if (pick && val) {
       if (pick === 'basin') return this.switch(val as Medium)
       if (pick === 'level') {
@@ -334,13 +337,15 @@ export class MatterWorkspace {
         this.finish()
         this.hideProbe()
         sim.launch()
-        this.last = 0
+        // A drop joins the running simulation. Preserve the clock of any
+        // moving gel or water. A table replay resets the entire scene.
+        if (sim.mode === 'collision') this.last = 0
         this.ballControls()
         if (sim.paused) this.notify('已就绪，按空格继续或按句点单步')
         break
       case 'slow':
-        sim.slow = !sim.slow
-        this.controls()
+        sim.rate = sim.rate === 0.25 ? 1 : 0.25
+        this.transport()
         break
       case 'recall':
         this.finish()
@@ -628,8 +633,7 @@ export class MatterWorkspace {
   private finish = (e?: Event) => {
     if (!this.drag || (e instanceof PointerEvent && e.pointerId !== this.drag.id)) return
     if (this.drag.kind === 'orb') {
-      this.sim.collision.release(e?.type !== 'pointerup')
-      this.sim.trace.reset()
+      if (this.sim.collision.release(e?.type !== 'pointerup')) this.sim.trace.reset()
       this.last = 0
       this.invalidate()
     }

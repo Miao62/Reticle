@@ -1,0 +1,438 @@
+{
+  "width": 1427,
+  "height": 897,
+  "dpr": 2,
+  "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "exhibits": 17,
+  "qa": "undefined",
+  "memory": {
+    "gallery": {
+      "jsHeapMiB": 4.99,
+      "privateMiB": 608.47,
+      "gpuDedicatedMiB": 411.3,
+      "gpuSharedMiB": 4.31
+    },
+    "water": {
+      "jsHeapMiB": 8.602,
+      "privateMiB": 915.93,
+      "gpuDedicatedMiB": 462.49,
+      "gpuSharedMiB": 10.28
+    },
+    "tank": {
+      "jsHeapMiB": 7.822,
+      "privateMiB": 731.79,
+      "gpuDedicatedMiB": 464.61,
+      "gpuSharedMiB": 13.93
+    },
+    "air": {
+      "jsHeapMiB": 8.753,
+      "privateMiB": 753.52,
+      "gpuDedicatedMiB": 469.29,
+      "gpuSharedMiB": 15.82
+    },
+    "gel": {
+      "jsHeapMiB": 8.894,
+      "privateMiB": 779.14,
+      "gpuDedicatedMiB": 512.58,
+      "gpuSharedMiB": 15.75
+    },
+    "fragments": {
+      "jsHeapMiB": 9.625,
+      "privateMiB": 794.89,
+      "gpuDedicatedMiB": 505.71,
+      "gpuSharedMiB": 17.12
+    },
+    "collision": {
+      "jsHeapMiB": 9.979,
+      "privateMiB": 814.22,
+      "gpuDedicatedMiB": 500.7,
+      "gpuSharedMiB": 20.38
+    },
+    "pausedAfterFourCycles": {
+      "jsHeapMiB": 10.134,
+      "privateMiB": 791.62,
+      "gpuDedicatedMiB": 494.06,
+      "gpuSharedMiB": 22.45
+    },
+    "returnedIdle": {
+      "jsHeapMiB": 10.087,
+      "privateMiB": 778.49,
+      "gpuDedicatedMiB": 493.14,
+      "gpuSharedMiB": 19.16
+    },
+    "returnedAfter4": {
+      "jsHeapMiB": 10.115,
+      "privateMiB": 750.2,
+      "gpuDedicatedMiB": 448.51,
+      "gpuSharedMiB": 20.42
+    },
+    "returnedAfter8": {
+      "jsHeapMiB": 10.204,
+      "privateMiB": 725.1,
+      "gpuDedicatedMiB": 357.75,
+      "gpuSharedMiB": 18.95
+    }
+  },
+  "drag": {},
+  "timestamp": "2026-12-27T08:14:46.429Z",
+  "scenes": {
+    "water": {
+      "playing": {
+        "frameMs": {
+          "count": 194,
+          "median": 6.3,
+          "p95": 6.8,
+          "max": 14.6
+        },
+        "inputToSubmitMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "inputToNextRafMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "fps": 159.12
+      },
+      "dragging": {
+        "frameMs": {
+          "count": 165,
+          "median": 6.3,
+          "p95": 6.9,
+          "max": 7.1
+        },
+        "inputToSubmitMs": {
+          "count": 120,
+          "median": 1.1,
+          "p95": 1.4,
+          "max": 1.5
+        },
+        "inputToNextRafMs": {
+          "count": 120,
+          "median": 6.3,
+          "p95": 6.5,
+          "max": 6.6
+        },
+        "fps": 160.01
+      },
+      "paused": 0
+    },
+    "tank": {
+      "playing": {
+        "frameMs": {
+          "count": 195,
+          "median": 6.2,
+          "p95": 8.9,
+          "max": 11.2
+        },
+        "inputToSubmitMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "inputToNextRafMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "fps": 160.15
+      },
+      "dragging": {
+        "frameMs": {
+          "count": 287,
+          "median": 6,
+          "p95": 8.3,
+          "max": 9.6
+        },
+        "inputToSubmitMs": {
+          "count": 120,
+          "median": 3.9,
+          "p95": 4.3,
+          "max": 5.9
+        },
+        "inputToNextRafMs": {
+          "count": 120,
+          "median": 6.3,
+          "p95": 6.5,
+          "max": 8.8
+        },
+        "fps": 160.13
+      },
+      "paused": 0
+    },
+    "air": {
+      "playing": {
+        "frameMs": {
+          "count": 186,
+          "median": 18.6,
+          "p95": 19.7,
+          "max": 22
+        },
+        "inputToSubmitMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "inputToNextRafMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "fps": 59.97
+      },
+      "dragging": {
+        "frameMs": {
+          "count": 215,
+          "median": 13.1,
+          "p95": 20.1,
+          "max": 24.3
+        },
+        "inputToSubmitMs": {
+          "count": 120,
+          "median": 7.8,
+          "p95": 9.1,
+          "max": 12.8
+        },
+        "inputToNextRafMs": {
+          "count": 120,
+          "median": 9.6,
+          "p95": 11.4,
+          "max": 14.8
+        },
+        "fps": 79.87
+      },
+      "paused": 0
+    },
+    "gel": {
+      "playing": {
+        "frameMs": {
+          "count": 195,
+          "median": 6.2,
+          "p95": 7.5,
+          "max": 8.6
+        },
+        "inputToSubmitMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "inputToNextRafMs": {
+          "count": 0,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "fps": 160.03
+      },
+      "dragging": {
+        "frameMs": {
+          "count": 380,
+          "median": 6.5,
+          "p95": 7.9,
+          "max": 10
+        },
+        "inputToSubmitMs": {
+          "count": 120,
+          "median": 5.1,
+          "p95": 6,
+          "max": 7
+        },
+        "inputToNextRafMs": {
+          "count": 120,
+          "median": 7,
+          "p95": 8.1,
+          "max": 9
+        },
+        "fps": 154.31
+      },
+      "paused": 0
+    },
+    "firstBreak": {
+      "frameMs": {
+        "count": 129,
+        "median": 13.1,
+        "p95": 17.6,
+        "max": 29.9
+      },
+      "inputToSubmitMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "fps": 80.17
+    },
+    "repeatBreak": {
+      "frameMs": {
+        "count": 126,
+        "median": 12.9,
+        "p95": 15.4,
+        "max": 18.5
+      },
+      "inputToSubmitMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "fps": 79.77
+    },
+    "settledPieces": {
+      "frameMs": {
+        "count": 187,
+        "median": 12.5,
+        "p95": 15.3,
+        "max": 18.2
+      },
+      "inputToSubmitMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "fps": 79.94
+    },
+    "waveEntry": {
+      "frameMs": {
+        "count": 135,
+        "median": 6.3,
+        "p95": 6.9,
+        "max": 6.9
+      },
+      "inputToSubmitMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "fps": 159.93
+    },
+    "tankEntry": {
+      "frameMs": {
+        "count": 146,
+        "median": 6,
+        "p95": 8.5,
+        "max": 45.1
+      },
+      "inputToSubmitMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "fps": 152.34
+    },
+    "rack": {
+      "frameMs": {
+        "count": 194,
+        "median": 6.3,
+        "p95": 6.5,
+        "max": 20.6
+      },
+      "inputToSubmitMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "inputToNextRafMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "fps": 159.15
+    },
+    "place": {
+      "frameMs": {
+        "count": 578,
+        "median": 6.3,
+        "p95": 6.5,
+        "max": 8.2
+      },
+      "inputToSubmitMs": {
+        "count": 120,
+        "median": 0.7,
+        "p95": 1.1,
+        "max": 1.2
+      },
+      "inputToNextRafMs": {
+        "count": 120,
+        "median": 6.3,
+        "p95": 6.5,
+        "max": 7
+      },
+      "fps": 159.97
+    },
+    "collisionPausedFrames": 0
+  },
+  "transport": [
+    {
+      "rate": 1,
+      "frames": 142,
+      "maxFrameMs": 25.30000000000291,
+      "elapsed": 2.0004000000000013,
+      "advanced": 2,
+      "midway": 1,
+      "midwayWall": 1.0004000000000015
+    },
+    {
+      "rate": 0.5,
+      "frames": 186,
+      "maxFrameMs": 12.69999999999709,
+      "elapsed": 2.000299999999988,
+      "advanced": 1,
+      "midway": 0.5,
+      "midwayWall": 1.0063999999999942
+    },
+    {
+      "rate": 0.25,
+      "frames": 307,
+      "maxFrameMs": 12.60000000000582,
+      "elapsed": 2.000399999999994,
+      "advanced": 0.49999999999999994,
+      "midway": 0.24999999999999994,
+      "midwayWall": 1.000199999999997
+    }
+  ]
+}

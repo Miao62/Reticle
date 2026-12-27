@@ -3,8 +3,8 @@ import type { Setup } from './model'
 import type { Reading, Ray, RayPoint } from './optics'
 import { marker, probe } from './optics'
 
-const warm = '#f1b964',
-  cool = '#75c4ee',
+const warm = '#efd3a1',
+  cool = '#9dc5d4',
   gold = '#e4c17a',
   muted = '#838c97'
 export class Diagram {
@@ -168,7 +168,7 @@ export class Diagram {
     if (r.object && r.cone > 0) {
       for (const a of r.intermediates) arrow(a.x, a.m * 0.43 * r.object.height, '#c1e1cfad', true)
       if (r.x !== null && r.m !== null && r.kind !== 'coincident') {
-        const color = r.kind === 'virtual' ? '#d4a4ed' : '#98e3c2'
+        const color = r.kind === 'virtual' ? '#cfaadd' : '#bfdccf'
         if (r.x >= 0 && r.x <= rail && !r.focused) {
           segment(x(r.x), top, x(r.x), bottom, color + '75', 1, [2, 4])
         }
