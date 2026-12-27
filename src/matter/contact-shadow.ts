@@ -26,14 +26,14 @@ function splat(
     let q = 4 * (i + j * mapSize) + channel
     for (; i <= right; i++, q += 4) {
       const a = 1 - (dz2 + (i - x) * (i - x)) * k
-      data[q] += (a * a * attenuation * scale) | 0
+      data[q] = Math.min(255, data[q] + ((a * a * attenuation * scale) | 0))
     }
   }
 }
 
 export function contactShadow(image: Uint8Array, p: Float32Array, data: Uint16Array) {
-  // 491 nodes × 109 per channel at most. All contributions are nonnegative,
-  // so clamping once after accumulation gives the same 8-bit shadow.
+  // Cap accumulation at 255. A new fracture can have a different
+  // number of nodes on every shot, including dense contact patches.
   data.fill(0)
   for (let i = 0; i < p.length; i += 3) {
     const x = ((p[i] * 100) / 32 + 0.5) * mapSize

@@ -131,6 +131,15 @@ export async function profileMatter(p, output, memory, stats) {
   await watch('repeatBreak', 120)
   await begin()
   await watch('settledPieces', 180)
+  await cmd('restore')
+  await pick('3')
+  await p.locator('[data-dial=launchSpeed]').press('End')
+  await p.waitForTimeout(350)
+  await begin()
+  await cmd('fire')
+  await watch('highEnergyBreak', 150)
+  output.highEnergyReport = await p.locator('.ml-report').innerText()
+  assert(output.highEnergyReport.includes('碎裂'))
   // Sample the actual seconds displayed by the production executable, from
   // the first animation frame after launch to well beyond the old auto-slow
   // interval. No access to simulator internals or synthetic stepping.
@@ -242,6 +251,66 @@ export async function profileMatter(p, output, memory, stats) {
   })
   assert.equal(idle, 0)
   output.scenes.collisionPausedFrames = idle
+  await pick('sling')
+  await p.waitForTimeout(160)
+  const br = (id) =>
+    p
+      .locator('[data-br="' + id + '"]')
+      .first()
+      .click()
+  await p.evaluate(() => {
+    document.querySelector('[data-ml=eight]').addEventListener(
+      'click',
+      () => {
+        window.startRoom = performance.now()
+      },
+      { once: true, capture: true }
+    )
+  })
+  await begin()
+  await cmd('eight')
+  await p.waitForSelector('#eightRoom:not([hidden])[data-phase=aim]')
+  await p.waitForFunction(() => window.mlAudit.times.length >= 1)
+  output.roomEntryMs = await p.evaluate(() => window.mlAudit.times[0] - window.startRoom)
+  await finish()
+  await p.waitForTimeout(590)
+  await memory('room')
+  const f = await p.locator('.br-field').boundingBox()
+  const aim = (x, y) => p.mouse.move(f.x + x * f.width, f.y + y * f.height)
+  await aim(0.71, 0.46)
+  await p.mouse.down()
+  await begin()
+  for (let i = 0; i < 120; i++) {
+    const a = (i * Math.PI) / 60
+    await aim(0.72 + 0.12 * Math.sin(a), 0.5 - 0.22 * Math.sin(a))
+  }
+  output.scenes.aim = await finish()
+  await p.mouse.up()
+  assert(output.scenes.aim.inputToSubmitMs.count > 20)
+  await p.locator('[data-number="1"]').click()
+  await p.waitForTimeout(200)
+  await begin()
+  await br('shoot')
+  await p.waitForSelector('#eightRoom[data-phase=moving]')
+  await watch('break', 150)
+  await p.waitForSelector('#eightRoom[data-phase=aim]')
+  await p.waitForTimeout(220)
+  await begin()
+  await p.waitForTimeout(900)
+  const idleRoom = await p.evaluate(() => {
+    window.mlAudit.active = false
+    return window.mlAudit.times.length
+  })
+  output.scenes.roomIdleFrames = idleRoom
+  assert.equal(idleRoom, 0)
+  await br('leave')
+  for (let j = 0; j < 6; j++) {
+    await cmd('eight')
+    await p.waitForTimeout(170)
+    await br('leave')
+    await p.waitForTimeout(150)
+  }
+  await memory('afterSevenRoomVisits')
   await cmd('pause')
   await p.evaluate(() => window.undoAudit())
   await cmd('pause')

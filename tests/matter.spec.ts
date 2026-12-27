@@ -12,6 +12,11 @@ const mode = (p: Page, k: string) => p.locator(`[data-medium="${k}"]`)
 const pick = (p: Page, k: string) => p.locator(`#matterLab [data-pick][data-val="${k}"]`)
 const dial = (p: Page, k: string) => p.locator(`[data-dial="${k}"]`)
 const elapsed = (p: Page) => p.evaluate(() => window.museumApp!.matter!.sim.time)
+async function expectFracture(p: Page) {
+  const count = await p.evaluate(() => window.museumApp!.matter!.sim.gel.fragments?.pieces.length ?? 0)
+  expect(count).toBeGreaterThan(1)
+  await expect(p.locator('.ml-report')).toContainText('碎裂 · ' + count + ' 块')
+}
 async function next(p: Page) {
   await p.evaluate(
     () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))
@@ -443,7 +448,7 @@ test('Impact / soft response, maximum shot, separate debris pick, reset and no r
   await cmd(p, 'step').click()
   expect(await p.evaluate(() => window.museumApp!.matter!.sim.gel.broken)).toBe(false)
   for (let i = 0; i < 5; i++) await p.keyboard.press('Period')
-  await expect(p.locator('.ml-report')).toContainText('27 块')
+  await expectFracture(p)
   await next(p)
   expect(changed(full, await screen(p))).toBeGreaterThan(0.035)
   expect(await world(p, 9.5, 6, -2)).toEqual(fiducial)
@@ -571,7 +576,7 @@ test('Impact / replay, explicit slow motion, isolation and bounded geometry', as
     await pick(p, '3').click()
     await cmd(p, 'fire').click()
     for (let k = 0; k < 5; k++) await p.keyboard.press('Period')
-    await expect(p.locator('.ml-report')).toContainText('27 块')
+    await expectFracture(p)
     await cmd(p, 'cage').click()
     await next(p)
     await cmd(p, 'restore').click()
@@ -627,10 +632,106 @@ test.describe('Impact / touch', () => {
     expect(await p.evaluate(() => window.museumApp!.matter!.sim.gel.ball.x)).toBeGreaterThan(0.013)
     await cmd(p, 'fire').tap()
     for (let i = 0; i < 5; i++) await cmd(p, 'step').tap()
-    await expect(p.locator('.ml-report')).toContainText('27 块')
+    await expectFracture(p)
     await mode(p, 'collision').tap()
     await cmd(p, 'fire').tap()
     await cmd(p, 'step').tap()
     expect(await p.evaluate(() => window.museumApp!.matter!.sim.collision.energy)).toBeGreaterThan(0)
   })
+})
+
+test('Impact / dragging the steel ball and changing its speed alter the observed damage', async ({
+  page: p
+}) => {
+  await cmd(p, 'pause').click()
+  await mode(p, 'gel').click()
+  await cmd(p, 'overhead').click()
+  const go = async (n: number) => {
+    for (let i = 0; i < n; i++) await p.keyboard.press('Period')
+  }
+  const count = () => p.evaluate(() => window.museumApp!.matter!.sim.gel.fragments?.pieces.length ?? 0)
+  await cmd(p, 'restore').click()
+  await pick(p, '3').click()
+  await dial(p, 'launchSpeed').press('Home')
+  await expect(p.locator('.ml-report')).toContainText('0.00 m/s')
+  await cmd(p, 'fire').click()
+  await go(11)
+  await expect(p.locator('.ml-report')).toContainText('弹性撞击')
+  expect(await count()).toBe(0)
+
+  const shoot = async (side: boolean) => {
+    await cmd(p, 'restore').click()
+    await pick(p, '3').click()
+    await dial(p, 'launchSpeed').press('End')
+    await next(p)
+    if (side) {
+      const y = await p.evaluate(() => window.museumApp!.matter!.sim.gel.ball.y * 100)
+      const start = await world(p, 0, y, 0),
+        end = await world(p, 3.3, y, 3.3)
+      await p.mouse.move(start.x, start.y)
+      await p.mouse.down()
+      await p.mouse.move(end.x, end.y, { steps: 4 })
+      await p.mouse.up()
+    }
+    await expect(p.locator('.ml-report')).toContainText('3.40 m/s')
+    await cmd(p, 'fire').click()
+    await go(7)
+    await expectFracture(p)
+    return count()
+  }
+  const head = await shoot(false)
+  const side = await shoot(true)
+  expect(head).toBeGreaterThan(side)
+  expect(head).toBeGreaterThan(27)
+  const x = await p.evaluate(() => window.museumApp!.matter!.sim.gel.fragments!.load.point.x)
+  expect(x).toBeGreaterThan(0.024)
+  await cmd(p, 'restore').click()
+  await expect(p.locator('.ml-report')).toBeHidden()
+  expect(await count()).toBe(0)
+})
+
+test('Impact / opposite sidespin changes the deflection and the surface markers follow rotation', async ({
+  page: p
+}) => {
+  await cmd(p, 'pause').click()
+  await mode(p, 'collision').click()
+  await pick(p, 'head').click()
+  await pick(p, 'steel').click()
+  await cmd(p, 'overhead').click()
+  const shot = async (key: string) => {
+    await dial(p, 'spin').press(key)
+    await cmd(p, 'fire').click()
+    for (let i = 0; i < 15; i++) await p.keyboard.press('Period')
+    await next(p)
+    const r = await p.evaluate(() => {
+      const t = window.museumApp!.matter!.sim.collision
+      const b = t.balls[1]
+      return {
+        vz: b.vz,
+        wy: b.wy,
+        angular: b.angularSpeed,
+        rot: b.orientation.w,
+        energy: t.energy,
+        x: b.x,
+        z: b.z
+      }
+    })
+    expect(r.angular).toBeGreaterThan(1)
+    expect(r.rot).toBeLessThan(0.9999)
+    await expect(p.locator('.ml-report')).toContainText('总动能')
+    return r
+  }
+  const a = await shot('End'),
+    b = await shot('Home')
+  expect(Math.abs(b.vz)).toBeGreaterThan(0.01)
+  expect(a.vz).toBeCloseTo(-b.vz, 8)
+  expect(a.wy).toBeCloseTo(-b.wy, 8)
+  expect(a.energy).toBeCloseTo(b.energy, 8)
+  const spot = await world(p, b.x * 100, 3.6, b.z * 100)
+  await cmd(p, 'probe').click()
+  await p.mouse.move(spot.x, spot.y)
+  await expect(p.locator('.ml-probe')).toContainText('rad/s')
+  const probe = await p.locator('.ml-probe').boundingBox(),
+    area = await p.locator('.ml-stage').boundingBox()
+  expect(probe!.x + probe!.width).toBeLessThanOrEqual(area!.x + area!.width)
 })

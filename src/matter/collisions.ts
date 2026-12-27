@@ -1,37 +1,21 @@
 import { limit, sphereMass } from './impact.ts'
 import type { Metal } from './impact'
 
-// Equal radii keep the centres coplanar. Only planar translational motion is
-// integrated. This is a low-friction impact table, not rolling billiards.
+import { RollingWorld, segment, Sphere, totalEnergy, RIGID_DT, type Strike } from './rolling.ts'
+export { RIGID_DT }
 export const HALF_X = 0.36,
   HALF_Z = 0.195,
-  RADIUS = 0.036,
-  RIGID_DT = 1 / 240
+  RADIUS = 0.036
 export const TRAIL = 60,
   MAX_BALLS = 7
 export type Pattern = 'head' | 'glance' | 'chain' | 'rack'
-export class Orb {
-  vx = 0
-  vz = 0
-  age = Infinity
+export class Orb extends Sphere {
   marks = 0
   readonly path = new Float32Array(TRAIL * 2)
-  x: number
-  z: number
-  metal: Metal
+  readonly metal: Metal
   constructor(x: number, z: number, metal: Metal) {
-    this.x = x
-    this.z = z
+    super(x, z, RADIUS, sphereMass(RADIUS, metal))
     this.metal = metal
-  }
-  get mass() {
-    return sphereMass(RADIUS, this.metal)
-  }
-  get speed() {
-    return Math.hypot(this.vx, this.vz)
-  }
-  get energy() {
-    return 0.5 * this.mass * (this.vx ** 2 + this.vz ** 2)
   }
   record() {
     const i = (this.marks++ % TRAIL) * 2
@@ -42,17 +26,6 @@ export class Orb {
 
 const EPS = 1e-10
 const diameter = RADIUS * 2
-const contactTolerance = 1e-9 // m
-type Row = {
-  i: number
-  j: number
-  nx: number
-  nz: number
-  wa: number
-  wb: number
-  limit: number
-  lambda: number
-}
 export type Contact = {
   a: number
   b: number
@@ -63,6 +36,7 @@ export type Contact = {
   time: number
   before: number
   after: number
+  tangent: number
   impulse: number
   simultaneous: number
 }
@@ -73,17 +47,30 @@ export class ImpactTable {
   metal: Metal = 'brass'
   speed = 1.35
   bounce = 92
-  drag = 0.38
+  drag = 0.12
+  spin = 0
+  private readonly dynamics = new RollingWorld(
+    [
+      segment({ x: -HALF_X, z: -HALF_Z }, { x: -HALF_X, z: HALF_Z }),
+      segment({ x: HALF_X, z: -HALF_Z }, { x: HALF_X, z: HALF_Z }),
+      segment({ x: -HALF_X, z: -HALF_Z }, { x: HALF_X, z: -HALF_Z }),
+      segment({ x: -HALF_X, z: HALF_Z }, { x: HALF_X, z: HALF_Z })
+    ],
+    { slide: 0, roll: 0, spinLoss: 0, ballFriction: 0, railFriction: 0, restitution: 0, railRestitution: 0 }
+  )
   arrows = true
   trails = true
   sling = false
   shots = 0
+  launcher = 0
   fired = false
   collisions = 0
   wallHits = 0
   last?: Contact
   readonly events: Contact[] = []
-  saturated = 0
+  get saturated() {
+    return this.dynamics.saturated
+  }
   initial = 0
   grip?: { index: number; x: number; z: number; u: number; v: number; sling: boolean; origin: Origin }
   private initialPlace: Origin[] = []
@@ -93,7 +80,7 @@ export class ImpactTable {
     this.arrange(this.pattern)
   }
   get energy() {
-    return this.balls.reduce((s, b) => s + b.energy, 0)
+    return totalEnergy(this.balls)
   }
   get totalMomentum() {
     let px = 0,
@@ -107,7 +94,8 @@ export class ImpactTable {
   reset() {
     this.speed = 1.35
     this.bounce = 92
-    this.drag = 0.38
+    this.drag = 0.12
+    this.spin = 0
     this.metal = 'brass'
     this.trails = this.arrows = true
     this.sling = false
@@ -130,11 +118,14 @@ export class ImpactTable {
   }
   private restart() {
     this.fired = false
+    this.launcher = 0
     this.initial = this.wallHits = this.collisions = this.time = this.ticks = 0
     this.grip = this.last = undefined
-    this.events.length = this.saturated = 0
+    this.events.length = this.dynamics.saturated = 0
     for (const b of this.balls) {
-      b.vx = b.vz = b.marks = 0
+      b.stop()
+      b.orientation.identity()
+      b.marks = 0
       b.age = Infinity
       b.record()
     }
@@ -153,8 +144,10 @@ export class ImpactTable {
     this.fire(0, this.speed, 0)
   }
   private fire(index: number, vx: number, vz: number) {
+    this.launcher = index
     this.balls[index].vx = vx
     this.balls[index].vz = vz
+    this.balls[index].wy = this.spin
     this.initial = this.energy
     this.fired = true
     this.shots++
@@ -226,121 +219,13 @@ export class ImpactTable {
     }
     return true
   }
-  // With dv/dt = -k v every ball follows the same reparameterised
-  // straight line. Sweep *distance per initial velocity*, then recover
-  // the physical impact time before applying any impulse.
-  private distance(dt: number) {
-    return this.drag > 0 ? -Math.expm1(-this.drag * dt) / this.drag : dt
-  }
-  private drift(dt: number) {
-    const s = this.distance(dt)
-    const decay = Math.exp(-this.drag * dt)
-    for (const b of this.balls) {
-      b.x += b.vx * s
-      b.z += b.vz * s
-      b.vx *= decay
-      b.vz *= decay
-      b.age += dt
-    }
-    this.time += dt
-  }
-  private firstContact() {
+  private onStrike: Strike = (hits, time, before, after) => {
     const { balls } = this
-    let first = Infinity
-    for (let i = 0; i < balls.length; i++) {
-      const a = balls[i]
-      for (let axis = 0; axis < 2; axis++) {
-        const v = axis ? a.vz : a.vx
-        if (Math.abs(v) <= EPS) continue
-        const t = (Math.sign(v) * ((axis ? HALF_Z : HALF_X) - RADIUS) - (axis ? a.z : a.x)) / v
-        first = Math.min(first, Math.max(0, t))
-      }
-      for (let j = i + 1; j < balls.length; j++) {
-        const b = balls[j],
-          dx = b.x - a.x,
-          dz = b.z - a.z
-        const vx = b.vx - a.vx,
-          vz = b.vz - a.vz
-        const proj = dx * vx + dz * vz
-        if (proj >= -EPS * diameter) continue
-        const c = dx * dx + dz * dz - diameter * diameter
-        const disc = proj * proj - (vx * vx + vz * vz) * c
-        if (disc <= (EPS * diameter) ** 2) continue
-        first = Math.min(first, Math.max(0, c / (-proj + Math.sqrt(disc))))
-      }
-    }
-    return first
-  }
-
-  // Assemble all touching neighbours and rails at this instant, including
-  // resting supports. Capture restitution targets from the SAME pre-impact
-  // velocities. A unilateral constraint can push but can never pull.
-  private resolve(merging: boolean) {
-    const { balls } = this
-    const tolerance = merging ? 8e-7 : contactTolerance
-    const rows: Row[] = []
-    const add = (i: number, j: number, nx: number, nz: number) => {
-      const a = balls[i],
-        b = balls[j]
-      const incoming = (a.vx - (b?.vx ?? 0)) * nx + (a.vz - (b?.vz ?? 0)) * nz
-      // A receding ball is not a support: if a later impulse catches it,
-      // the sweep will see another (possibly zero-time) impact. Only during
-      // inelastic collapse do we coalesce the whole near-contact set.
-      if (incoming < -EPS && !merging) return
-      const wa = 1 / a.mass,
-        wb = b ? 1 / b.mass : 0
-      // Preserve the signed speed during coalescence. Replacing a negative
-      // speed with zero here can inject kinetic energy into a cluster.
-      rows.push({ i, j, nx, nz, wa, wb, limit: -incoming * this.bounce * 0.01, lambda: 0 })
-    }
-    // Order by position, not by creation or selection history. This also
-    // makes convergence at a nearly jammed contact independent of ball IDs.
-    const order = balls.map((_, i) => i).sort((i, j) => balls[i].x - balls[j].x || balls[i].z - balls[j].z)
-    for (let k = 0; k < order.length; k++) {
-      const i = order[k]
-      const a = balls[i]
-      if (Math.abs(a.x) >= HALF_X - RADIUS - tolerance) add(i, -1, Math.sign(a.x), 0)
-      if (Math.abs(a.z) >= HALF_Z - RADIUS - tolerance) add(i, -2, 0, Math.sign(a.z))
-      for (let l = k + 1; l < order.length; l++) {
-        const j = order[l]
-        const b = balls[j],
-          dx = b.x - a.x,
-          dz = b.z - a.z,
-          d = Math.hypot(dx, dz)
-        if (d <= diameter + tolerance && d > EPS) add(i, j, dx / d, dz / d)
-      }
-    }
-    const before = this.energy
-    // Projected Gauss-Seidel on J M^-1 J^T; accumulate lambda so preceding
-    // iterates can be undone. Sweep both ways to convergence, not just once.
-    for (let pass = 0; pass < 1024; pass++) {
-      let change = 0
-      for (let k = 0; k < rows.length; k++) {
-        const r = rows[pass % 2 ? rows.length - 1 - k : k]
-        const a = balls[r.i],
-          b = balls[r.j]
-        const speed = (a.vx - (b?.vx ?? 0)) * r.nx + (a.vz - (b?.vz ?? 0)) * r.nz
-        const next = Math.max(0, r.lambda + (speed - r.limit) / (r.wa + r.wb))
-        const dl = next - r.lambda
-        if (!dl) continue
-        r.lambda = next
-        change = Math.max(change, Math.abs(dl) * (r.wa + r.wb))
-        a.vx -= r.nx * dl * r.wa
-        a.vz -= r.nz * dl * r.wa
-        if (b) {
-          b.vx += r.nx * dl * r.wb
-          b.vz += r.nz * dl * r.wb
-        }
-      }
-      if (change < 2e-14) break
-    }
-    const after = this.energy
-    const hits = rows.filter((r) => r.lambda > 1e-6)
     const pairs = hits.filter((r) => r.j >= 0)
     this.wallHits += hits.length - pairs.length
     this.collisions += pairs.length
     let strongest: Contact | undefined
-    for (const { i, j, nx, nz, lambda } of pairs) {
+    for (const { i, j, nx, nz, lambda, tangent, vertical } of pairs) {
       const a = balls[i],
         b = balls[j]
       a.age = b.age = 0
@@ -351,10 +236,11 @@ export class ImpactTable {
         z: (a.z + b.z) / 2,
         nx,
         nz,
-        time: this.time,
+        time,
         before,
         after,
         impulse: lambda,
+        tangent: Math.hypot(tangent, vertical),
         simultaneous: pairs.length
       }
       if (!strongest || strongest.impulse < lambda) strongest = event
@@ -368,28 +254,19 @@ export class ImpactTable {
       this.time += RIGID_DT
       return
     }
-    let left = RIGID_DT
-    // The guard is only for degenerate contact sets; in normal operation
-    // each sweep consumes an entire interval or a distinct impact event.
-    for (let sweep = 0; left > 1e-14 && sweep < 64; sweep++) {
-      const first = this.firstContact()
-      if (first > this.distance(left)) {
-        this.drift(left)
-        left = 0
-        break
-      }
-      const dt = this.drag > 0 ? -Math.log1p(-this.drag * first) / this.drag : first
-      this.drift(dt)
-      left -= dt
-      // Inelastic collapse against a wall can accumulate infinitely many
-      // rebounds. Coalesce sub-micrometre gaps only in a dense burst.
-      this.resolve(sweep >= 20)
-    }
-    if (left > 1e-14) this.saturated++
-    this.time += left
+    // One dial scales the contact coefficients together. At zero the
+    // table is the analytical frictionless reference, including its rails.
+    const s = this.dynamics.surface
+    s.slide = this.drag
+    s.roll = this.drag / 20
+    s.spinLoss = this.drag * 50
+    s.ballFriction = this.drag / 2
+    s.railFriction = this.drag
+    s.restitution = s.railRestitution = this.bounce * 0.01
+    this.dynamics.step(this.balls, this.time, RIGID_DT, this.onStrike)
+    this.time += RIGID_DT
     while (this.events.length && this.time - this.events[0].time > 0.18) this.events.shift()
     for (const b of this.balls) {
-      if (this.drag > 0 && b.speed < 1e-5) b.vx = b.vz = 0
       if (this.ticks % 3 === 0) b.record()
     }
     this.ticks++

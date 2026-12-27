@@ -45,6 +45,19 @@ export class Meter {
       desc = t.sling
         ? '按住任意球，向后拖动蓄力，松开发射。'
         : '拖动金属球摆位，按 F 发射。切到拉射可自选方向。'
+      if (t.fired && !t.grip) {
+        const p = t.balls[t.launcher]
+        const phase =
+          p.slip > 0.0001 ? '滑动' : p.speed > 0.0001 ? '滚动' : p.angularSpeed > 0.001 ? '自旋' : '静止'
+        desc =
+          (t.launcher ? '靶球' : '主球') +
+          phase +
+          '　' +
+          p.speed.toFixed(2) +
+          ' m/s　·　' +
+          p.angularSpeed.toFixed(1) +
+          ' rad/s'
+      }
       if (t.grip?.sling) {
         label = '拉射'
         value = Math.hypot(t.grip.u, t.grip.v).toFixed(2) + ' m/s'
@@ -59,8 +72,11 @@ export class Meter {
           (e.simultaneous > 1 ? '最大冲量 ' : '') +
           e.impulse.toFixed(2) +
           ' N·s'
+      } else if (t.fired) {
+        label = '已发射'
+        value = '转动动能 ' + t.balls.reduce((s, b) => s + b.rotationEnergy, 0).toFixed(3) + ' J'
       } else {
-        label = t.fired ? '已发射' : '待发'
+        label = '待发'
         value = '主球 ' + t.balls[0].mass.toFixed(2) + ' kg　·　靶球 ' + t.balls[1].mass.toFixed(2) + ' kg'
       }
     } else if (b?.visible) {
@@ -74,7 +90,15 @@ export class Meter {
         value = b.speed.toFixed(2) + ' m/s'
       } else {
         if (b.baseFirst) label = m === 'gel' ? '落在底座' : '先触箱底'
-        else label = m === 'gel' ? (sim.gel.broken ? '碎裂 · 27 块' : '弹性撞击') : '钢球入水'
+        else
+          label =
+            m === 'gel'
+              ? sim.gel.broken
+                ? `碎裂 · ${sim.gel.fragments!.pieces.length} 块`
+                : sim.gel.fracturing
+                  ? '受压'
+                  : '弹性撞击'
+              : '钢球入水'
         value =
           (m === 'gel' ? '法向相对速度 ' : '入射 ') +
           b.entry.toFixed(2) +
@@ -84,9 +108,10 @@ export class Meter {
       }
     }
     if (m === 'gel' && sim.gel.broken) {
-      desc = '拖动单块碎片继续实验，点「复原果冻」重新开始。'
+      const peak = (100 * Math.max(...sim.gel.fragments!.pieces.map((q) => q.mass))).toFixed(1)
+      desc = '最大碎块占 ' + peak + '% 质量　·　拖动碎片或复原果冻'
       if (!b?.visible) {
-        label = '碎裂 · 27 块'
+        label = `碎裂 · ${sim.gel.fragments!.pieces.length} 块`
         value = '已收球'
       }
     }
@@ -96,7 +121,7 @@ export class Meter {
     const broken = m === 'gel' && sim.gel.broken
     this.note.querySelector('b')!.textContent = broken ? '独立碎块 · 位置约束' : titles[m][8]
     this.note.querySelector('p')!.textContent = broken
-      ? '应变只统计碎块内部的连线。启用骨架可观察断开的结构。'
+      ? `最大碎块占 ${(100 * Math.max(...sim.gel.fragments!.pieces.map((q) => q.mass))).toFixed(1)}% 质量。再选一次落点，比较裂面分布。`
       : titles[m][9]
     this.heading.textContent = desc
     this.report.hidden = !label

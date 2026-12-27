@@ -33,6 +33,8 @@ async function sample(file, visit) {
     const frame = () => new Promise((r) => requestAnimationFrame(r))
     const click = (selector) => document.querySelector(selector).click()
     const out = []
+    const returnDiagnostics = []
+    const stateKey = () => JSON.stringify({ ...s, revision: 0 })
     async function sampleFrame() {
       v.frame(s, false, false)
       const t = v.pipeline.source
@@ -70,8 +72,9 @@ async function sample(file, visit) {
       click('.special')
       await frame()
       if (!s.experiment) throw Error('Missing experiment ' + id)
-      const experiment = await record()
-      const saved = JSON.stringify([s.id, s.q, s.zoom, s.pitch, s.experiment, s.mode])
+      const before = await sampleFrame()
+      const experiment = await digest(before)
+      const saved = stateKey()
       if (visit) {
         click('[data-go=bench]')
         await frame()
@@ -88,21 +91,57 @@ async function sample(file, visit) {
         } else click(id % 4 === 2 ? '[data-medium=air]' : '[data-medium=gel]')
         await frame()
         await frame()
+        // Exercise restoration of the shared WebGL viewport after pool
+        // and after switching the orthographic camera in the same process.
+        click('[data-medium=collision]')
+        click('[data-pick=tool][data-val=sling]')
+        click('[data-ml=eight]')
+        await frame()
+        if (!lab.room?.active || !lab.room.view.frames) throw Error('Missing pool render')
+        click('[data-br=camera]')
+        await frame()
+        click('[data-br=leave]')
+        await frame()
         if (id % 2 === 0) {
           click('[data-ml=bench]')
           await frame()
           click('[data-ob=back]')
         } else click('[data-ml=back]')
         await frame()
-        if (JSON.stringify([s.id, s.q, s.zoom, s.pitch, s.experiment, s.mode]) !== saved)
-          throw Error('Lost gallery state ' + id)
+        if (stateKey() !== saved) throw Error('Lost gallery state ' + id)
       }
-      const restored = await record()
+      const after = await sampleFrame()
+      const restored = await digest(after)
+      if (experiment !== restored) {
+        // Preserve the first readback and fail the comparison below even
+        // if the next draw is bit-identical. Never select a passing frame.
+        let changed = 0,
+          maxAbs = 0
+        const examples = []
+        for (let i = 0; i < before.length; i++) {
+          if (before[i] === after[i]) continue
+          changed++
+          maxAbs = Math.max(maxAbs, Math.abs(before[i] - after[i]))
+          if (examples.length < 6) {
+            const px = Math.floor(i / 4),
+              w = v.pipeline.source.width
+            examples.push({ x: px % w, y: Math.floor(px / w), channel: i % 4, a: before[i], b: after[i] })
+          }
+        }
+        returnDiagnostics.push({ id, changed, maxAbs, examples, next: await record() })
+      }
       out.push({ id, exhibit, experiment, restored })
       click('.special')
       await frame()
     }
-    return { out, startup, gpu: v.info.renderer, glError: v.r.getContext().getError(), errors: v.errors }
+    return {
+      out,
+      startup,
+      returnDiagnostics,
+      gpu: v.info.renderer,
+      glError: v.r.getContext().getError(),
+      errors: v.errors
+    }
   }, visit)
   await page.close()
   assert.equal(data.glError, 0)

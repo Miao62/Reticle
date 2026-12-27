@@ -9,7 +9,6 @@ import { Tunnel } from './tunnel'
 import { GelView } from './gel-view'
 import { CollisionView } from './collision-view'
 import { RADIUS } from './collisions'
-import { FragmentSkin } from './fragment-skin'
 
 const composite = `
 varying vec2 coord;
@@ -37,9 +36,6 @@ export class MatterStage {
   private tunnel?: Tunnel
   private soft?: GelView
   private solid?: CollisionView
-  private pieces = new FragmentSkin()
-  private warmHandle = 0
-  private prepared = false
   private previewCompiled = false
   private camera = new T.PerspectiveCamera(25, 1, 0.2, 8500)
   private raycaster = new T.Raycaster()
@@ -70,20 +66,6 @@ export class MatterStage {
     this.target = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: viewer.info.eco ? 0 : 4 })
     this.quad.frustumCulled = false
     this.quad.material.uniforms.image.value = this.target.texture
-  }
-  warm() {
-    if (this.warmHandle || this.prepared || !window.requestIdleCallback) return
-    this.warmHandle = window.requestIdleCallback(
-      (deadline) => {
-        this.warmHandle = 0
-        if (deadline.timeRemaining() > 2.5 || deadline.didTimeout) {
-          const until = performance.now() + Math.min(3, deadline.timeRemaining() * 0.6)
-          this.prepared = this.pieces.prepare(this.sim.gel.partition, until)
-        }
-        if (!this.prepared) this.warm()
-      },
-      { timeout: 160 }
-    )
   }
   private pose(w: number, h: number) {
     this.size.set(w, h)
@@ -252,7 +234,7 @@ export class MatterStage {
         this.solid.update()
         scene = this.solid.rig.scene
       } else {
-        this.soft ??= new GelView(viewer.environment, sim.gel, this.pieces)
+        this.soft ??= new GelView(viewer.environment, sim.gel)
         this.soft.update(r, camera, w, h)
         scene = this.soft.rig.scene
       }
@@ -305,8 +287,6 @@ export class MatterStage {
     this.tunnel?.dye.suspend()
   }
   suspend() {
-    if (this.warmHandle) window.cancelIdleCallback(this.warmHandle)
-    this.warmHandle = 0
     this.releasePasses()
     this.target.dispose()
   }
@@ -314,7 +294,6 @@ export class MatterStage {
     this.suspend()
     this.basin?.dispose()
     this.soft?.dispose()
-    if (!this.soft) this.pieces.geometry.dispose()
     this.pool?.dispose()
     this.tunnel?.dispose()
     this.solid?.dispose()

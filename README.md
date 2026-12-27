@@ -6,12 +6,12 @@
 <p align="center"><em>An Optical Study of Matter</em></p>
 
 <p align="center">
-  <a href="https://github.com/Miao62/Reticle/releases/download/v1.5.0/Reticle.exe"><b>下载 Windows x64 版 v1.5.0</b></a>　·　
-  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.5.0">发布说明</a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/download/v1.6.0/Reticle.exe"><b>下载 Windows x64 版 v1.6.0</b></a>　·　
+  <a href="https://github.com/Miao62/Reticle/releases/tag/v1.6.0">发布说明</a>　·　
   <a href="docs/MATTER.md">物态仿真</a>　·　
   <a href="docs/BENCH.md">光学实验台</a>　·　
   <a href="docs/OPTICS.md">光学笔记</a>　·　
-  <a href="docs/STUDIO_VERIFICATION.md">本版验证</a>
+  <a href="docs/ROOM_VERIFICATION.md">本版验证</a>
 </p>
 
 一张发光的分划板，一片镀膜玻璃，一面接收光的屏。沿导轨推一推镜架，屏上的刻线渐渐散开，又在另一处重新变得清晰。
@@ -33,24 +33,46 @@
 
 ![收起界面后，只有仪器、刻度和两束光](docs/bench/immersive.png)
 
-[实验台与近轴薄透镜模型](docs/BENCH.md)　·　[双位置合焦快照](docs/bench/conjugates.json)　·　[正负镜组快照](docs/bench/positive-negative.json)　·　[本版实测](docs/STUDIO_VERIFICATION.md)
+[实验台与近轴薄透镜模型](docs/BENCH.md)　·　[双位置合焦快照](docs/bench/conjugates.json)　·　[正负镜组快照](docs/bench/positive-negative.json)　·　[实验台重构记录](docs/STUDIO_VERIFICATION.md)
 
-## 钢球冲击与固体碰撞
+## 一颗钢球，三次撞击
 
-![波纹水槽、流体水箱、果冻碎裂和钢球撞入黄铜球阵，四幅画面都在四分之一倍速下运行](docs/impact/impact.webp)
+![三次果冻撞击的同步慢镜，依次为轻一些的正中撞击、较强的正中撞击和同初速偏心撞击](docs/room/comparison.webp)
 
-按 **M** 进入物态仿真。选好档位，拖动钢球瞄准，按 **F** 投下。默认 **1×**，接触和碎裂时都保持你选择的倍率。上面的动图全程使用 **0.25×**。空格暂停，句点键每次推进 1/60 秒。
+| 左 · 1.90 m/s | 中 · 2.62 m/s | 右 · 2.62 m/s |
+| :---: | :---: | :---: |
+| 落在正中 | 落在正中 | 横向偏移 3.4 cm，纵向偏移 3.3 cm |
 
-| 钢球入水 | 果冻碎裂 |
+三次都用直径 **54 mm** 的钢球，画面按 **0.25×** 同步播放。按 **M → 3**，选择「击碎」，拖动悬空的钢球改变落点，再调「投球初速」。按 **F** 投下，空格暂停，按句点键一步步看裂面出现。收球后还能拿起单独一块果冻。
+
+果冻先受压。局部拉伸方向、接触位置和法向相对速度共同影响裂面。用同一组初态可以复现实验，换一个落点或速度，碎块的形状、数量和最大块占比都会随之变化。
+
+| 水下的钢球 | 果冻的断面 |
 | --- | --- |
-| ![钢球在透明水箱里推开两侧的水](docs/impact/steel-tank.png) | ![钢球压入果冻后，红色碎块沿切面分开](docs/impact/fracture.png) |
-| 在水槽中观察波纹，切到水箱，从侧面看钢球排开水体。 | 从「重击」换到「击碎」，比较局部下陷与碎裂。27 块碎片都能单独提起。 |
+| ![钢球在透明水箱里推开两侧的水](docs/impact/steel-tank.png) | ![钢球刚刚压入果冻，红色碎块沿裂面分开](docs/room/fracture.webp) |
 
-![从斜上方观察球阵的对称散射、速度和能量](docs/impact/scatter.png)
+## 看见球的自转
 
-按 **4** 进入碰撞台。钢、铝和黄铜球拥有不同的质量。拖动球摆位，或切到「拉射」，向后拖动任意球再松开。同一时刻发生的多处接触共同求解。面板给出全台动能、球间碰撞次数，以及最近一次球间碰撞事件前后的动能与法向冲量。
+![从斜上方观察钢球击中黄铜球阵后的速度和轨迹](docs/room/scatter.webp)
 
-[物态操作与模型边界](docs/MATTER.md)　·　[相对速度、碰撞和实机测试](docs/STUDIO_VERIFICATION.md)
+按 **M → 4** 进入碰撞台。选「正碰」，把靶球换成钢，分别以正、负侧旋发射。球面的小刻环随球转动，光斑随观察角度移动。把摩擦调到零，再重复一次，看看靶球的出射方向有什么变化。
+
+按 **P** 悬停查看角速度、速率和滑滚状态。总动能包含平动与转动。面板还给出最近一次球间碰撞前后的动能和法向冲量。
+
+<details>
+<summary><b>彩蛋 · 切到「拉射」后，留意发射键旁边的黑八</b></summary>
+
+### 八号球房
+
+![从真实运行画面录下的开球，白球撞入球阵后，彩球滚向库边](docs/room/break.webp)
+
+点黑八进入球房。点击台面瞄准，或按住白球向后拉，松手出杆。拖动下方白球上的红点，可以打高杆、低杆和侧旋。打开「新一局」可选单人清台、同机双人或两杆残局。按 **Esc** 回到原来的碰撞台，再进来可以接着打。
+
+[玩法、键盘操作与球桌模型](docs/BILLIARDS.md)
+
+</details>
+
+[物态操作与模型边界](docs/MATTER.md)　·　[1.6.0 实测与复现](docs/ROOM_VERIFICATION.md)
 
 ## Matter Lab · 物态仿真
 
@@ -68,17 +90,17 @@
 | ![按压使红色果冻向两侧鼓起](docs/matter/press.png) | ![拖动果冻的一侧，提起并离开平台](docs/matter/lift.png) |
 | 调低硬度，点击「按压」观察高度与应变。 | 捏住果冻上缘向上拖。松开后调低阻尼，观察余振。 |
 
-按空格暂停，用句点键逐步推进。**P** 开启悬停测量，**I** 收起面板。右侧曲线记录最近四秒的仿真数据。水箱与空气使用二维计算域，果冻使用三维节点网络，金属球在平面内计算碰撞。
+按空格暂停，用句点键逐步推进。**P** 开启悬停测量，**I** 收起面板。右侧曲线记录最近四秒的仿真数据。水箱与空气使用二维计算域，果冻使用三维节点网络，金属球的球心沿平面运动，球体可以绕三根轴自转。
 
 [物态仿真操作指南](docs/MATTER.md)　·　[水、空气与果冻的初版验证](docs/MATTER_VERIFICATION.md)
 
 ## 第一次打开
 
-1. 从 [v1.5.0 发布页](https://github.com/Miao62/Reticle/releases/tag/v1.5.0) 下载 **Reticle.exe**，将它放到想保留的文件夹。应用免安装，无需管理员权限。也可以按下文从源码构建。
+1. 从 [v1.6.0 发布页](https://github.com/Miao62/Reticle/releases/tag/v1.6.0) 下载 **Reticle.exe**，将它放到想保留的文件夹。应用免安装，无需管理员权限。也可以按下文从源码构建。
 2. 使用 64 位 Windows 10 或 11，需要 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/) 和支持 WebGL 2、浮点颜色附件的显卡驱动。缺少运行时可从微软页面安装 x64 版。日常使用无需安装 Node.js。
 3. 双击启动。按 `M` 进入物态仿真，按 `B` 打开光学实验台。在展馆按 `G` 打开图鉴，选中标本后按空格进入实验。`F11` 切换全屏，`Ctrl + S` 保存 PNG。
 
-此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在程序所在文件夹打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.5.0/SHA256SUMS.txt) 核对。
+此版本的 EXE 未做代码签名，Windows 可能提示未知发布者。可在程序所在文件夹打开 PowerShell，运行下方命令并与 [SHA256SUMS.txt](https://github.com/Miao62/Reticle/releases/download/v1.6.0/SHA256SUMS.txt) 核对。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
@@ -147,7 +169,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Reticle.exe
 
 桌面窗口由 Win32 创建，WebView2 在窗口内运行 Three.js 与 GLSL。界面、着色器、缩略图和光学表都封装在 EXE 内，应用不启动本机服务器，不需要账号，也没有内置分析上报。运行时本身的更新与数据行为由 Microsoft 和系统设置管理。
 
-首次启动会在 `%LOCALAPPDATA%\Reticle` 写入版本化的微软加载器及 WebView2 本地配置。光学实验台快照保存在这个用户配置中。物态仿真的各组参数和进度只保留至本次关闭程序。卸载或清除本地配置前，先把要保留的实验导出为 JSON。截图和 JSON 文件由系统保存对话框选择路径。保存在其他位置的文件会在移除应用后保留。
+首次启动会在 `%LOCALAPPDATA%\Reticle` 写入版本化的微软加载器及 WebView2 本地配置。光学实验台快照保存在这个用户配置中。物态仿真的各组参数和球房对局只保留到本次关闭程序。球房的击球声在本地合成，可在右上角关闭。卸载或清除本地配置前，先把要保留的实验导出为 JSON。截图和 JSON 文件由系统保存对话框选择路径。保存在其他位置的文件会在移除应用后保留。
 
 ## 从源码构建
 
@@ -165,4 +187,4 @@ npm run desktop
 - [测试与复现](docs/VERIFICATION.md) 记录自动检查、性能条件和已验证的平台。
 - [数值来源](data/README.md) 和 [第三方许可](THIRD_PARTY.md) 列出光学数据、Three.js 和 WebView2 的出处与许可。
 
-实验台采用近轴薄透镜模型。果冻的破裂阈值与切面用于演示，碰撞台仅计算平动，水花外观经过增强。颜色、发光强度和材料缺陷分布有示意成分，不能据此鉴定样品或替代光学测量。
+实验台采用近轴薄透镜模型。果冻的破裂阈值与切面用于演示，碰撞台与球房采用球心等高的刚体近似，水花外观经过增强。颜色、发光强度和材料缺陷分布有示意成分，不能据此鉴定样品或替代光学测量。

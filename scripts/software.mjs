@@ -8,7 +8,8 @@ const task = spawnSync(
     'showcase.spec.ts',
     'extension.spec.ts',
     'bench.spec.ts',
-    'matter.spec.ts'
+    'matter.spec.ts',
+    'billiards.spec.ts'
   ],
   {
     stdio: 'inherit',

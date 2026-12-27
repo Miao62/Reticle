@@ -3,7 +3,7 @@ import * as T from 'three'
 import { Rig, mount, disk, ring, cards, flatVertex } from './hardware'
 import { Gel } from './gel'
 import { ProjectileView, polish } from './metal'
-import type { FragmentSkin } from './fragment-skin'
+import { FragmentSkin } from './fragment-skin'
 import type { Fragments } from './fragments'
 import { Skin, roundedSkin } from './skin'
 
@@ -143,6 +143,7 @@ export class GelView {
   private projectile: ProjectileView
   private wholeWire: T.BufferGeometry
   private wholeDots: T.BufferGeometry
+  private brokenSkin?: FragmentSkin
   private fragmentWire?: T.BufferGeometry
   private fragmentNodes?: T.BufferGeometry
   private nodes: T.Points
@@ -156,8 +157,7 @@ export class GelView {
   }
   constructor(
     environment: T.Texture,
-    readonly gel: Gel,
-    private brokenSkin: FragmentSkin
+    readonly gel: Gel
   ) {
     const rig = (this.rig = new Rig(environment, 32, 32, -2.1, true))
     const { scene, steel, obsidian, brass, dark, silver } = rig
@@ -287,7 +287,10 @@ export class GelView {
     }
   }
   private fragmentGeometry(f: Fragments) {
-    this.brokenSkin.prepare(f)
+    this.brokenSkin?.geometry.dispose()
+    this.fragmentWire?.dispose()
+    this.fragmentNodes?.dispose()
+    this.brokenSkin = new FragmentSkin(f)
     const points = new T.BufferAttribute(f.p, 3).setUsage(T.DynamicDrawUsage)
     this.fragmentWire = new T.BufferGeometry()
     this.fragmentWire.setAttribute('position', points)
@@ -306,11 +309,11 @@ export class GelView {
     this.projectile.update(uniforms.striker.value, gel.broken)
     uniforms.broken.value = gel.broken
     if (parts) {
-      if (!this.fragmentWire) this.fragmentGeometry(parts)
-      this.brokenSkin.update(parts.p)
+      if (this.brokenSkin?.pieces !== parts) this.fragmentGeometry(parts)
+      this.brokenSkin!.update(parts.p)
       this.wire.geometry = this.fragmentWire!
       this.nodes.geometry = this.fragmentNodes!
-      this.shell.geometry = this.far.geometry = this.brokenSkin.geometry
+      this.shell.geometry = this.far.geometry = this.brokenSkin!.geometry
       const bubbles = this.bubbles.geometry.attributes.position
       for (let i = 0; i < bubbles.count; i++) {
         const part = parts.pieces[i % parts.pieces.length]
@@ -349,7 +352,7 @@ export class GelView {
       this.skin.geometry,
       this.fragmentWire,
       this.fragmentNodes,
-      this.brokenSkin.geometry
+      this.brokenSkin?.geometry
     ])
       if (g && g !== this.wire.geometry && g !== this.nodes.geometry && g !== this.shell.geometry) g.dispose()
     this.rig.dispose()

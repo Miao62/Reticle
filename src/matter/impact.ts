@@ -77,6 +77,9 @@ export class SteelBall {
   get initialSpeed() {
     return this.launch
   }
+  setLaunch(speed: number) {
+    if (this.aiming && this.bed === 'gel') this.launch = limit(speed, 0, 3.4)
+  }
   get energy() {
     return 0.5 * this.mass * this.entry ** 2
   }

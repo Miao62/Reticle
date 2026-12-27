@@ -235,6 +235,7 @@ export class CollisionView {
       }
       q.set(b.x * 100, RADIUS * 100 + 0.035, b.z * 100, RADIUS * 100)
       mesh.position.set(q.x, q.y, q.z)
+      mesh.quaternion.copy(b.orientation)
       mesh.material.uniforms.metal.value = metalId[b.metal]
       if (g?.sling && g.index === i) a.set(g.u, g.v)
       else if (t.arrows) {

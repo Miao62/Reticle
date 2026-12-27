@@ -1,6 +1,7 @@
 import { Triangle, Vector3 } from 'three'
 import { SteelBall, pressHeight } from './impact.ts'
 import { Fragments } from './fragments.ts'
+import { tensileField, type ImpactLoad } from './cells.ts'
 
 // A volume of equal-mass particles, not a deformed shell. All positions
 // are in metres. The unitless firmness dial controls relative compliance.
@@ -27,13 +28,21 @@ export class Gel {
   private center = new Vector3()
   private near = new Vector3()
   private weights = new Vector3()
-  private failure = false
+  private load?: Omit<ImpactLoad, 'tension'>
+  private nextSpeed?: number
+  get launchSpeed() {
+    return this.nextSpeed ?? this.ball.initialSpeed
+  }
+  set launchSpeed(speed: number) {
+    this.nextSpeed = clamp(speed, 0, 3.4)
+    if (this.ball.aiming) this.ball.setLaunch(this.nextSpeed)
+  }
   broken = false
   get fragments() {
     return this.broken ? this.cells : undefined
   }
-  get partition() {
-    return (this.cells ??= new Fragments(EDGE))
+  get fracturing() {
+    return !!this.load && this.ball.active
   }
   get threshold() {
     return 0.91 + 0.0055 * this.firmness
@@ -127,21 +136,24 @@ export class Gel {
   reset(lift = 0) {
     this.release()
     this.ball.clear()
-    this.broken = this.failure = false
+    this.cells = this.load = undefined
+    this.broken = false
     this.p.set(this.rest)
     this.v.fill(0)
     this.time = this.squeeze = 0
     this.skew = 1
     for (let i = 1; i < this.p.length; i += 3) this.p[i] += lift
   }
-  prepare(level: number) {
+  prepare(level: number, repeat = false) {
     if (this.broken) this.reset()
     this.release()
-    this.failure = false
+    this.load = undefined
+    if (!repeat) this.nextSpeed = undefined
     this.squeeze = 0
     const b = this.ball
     const h = this.height() * 0.01
     b.prepare(level, h, Math.max(0.193, h + 0.081))
+    if (this.nextSpeed !== undefined) b.setLaunch(this.nextSpeed)
     this.aim(b.aimX, b.aimZ)
   }
   private top() {
@@ -384,7 +396,9 @@ export class Gel {
       r = b.r
     let closest = r,
       closing = 0,
-      contactY = 0
+      contactY = 0,
+      face = -1
+    const bary = measure ? new Vector3() : undefined
     for (let k = 0; k < f.length; k += 3) {
       const i = f[k],
         j = f[k + 1],
@@ -421,6 +435,8 @@ export class Gel {
         closing = Math.max(0, dx * center.x + dy * center.y + dz * center.z)
         closest = dist
         contactY = near.y
+        face = k
+        bary!.copy(w)
       }
       if (measure) continue
       const delta = (r - dist) / (inv + w.lengthSq())
@@ -440,7 +456,24 @@ export class Gel {
     }
     if (measure && closest < r) {
       b.touch(contactY, closing)
-      this.failure = b.energy >= this.threshold
+      if (b.energy >= this.threshold && face >= 0) {
+        // Map the actual closest point back to the original material. A
+        // translated or tilted gel must not fracture at the world-space aim.
+        t.a.fromArray(this.rest, f[face])
+        t.b.fromArray(this.rest, f[face + 1])
+        t.c.fromArray(this.rest, f[face + 2])
+        const point = t.a
+          .clone()
+          .multiplyScalar(bary!.x)
+          .addScaledVector(t.b, bary!.y)
+          .addScaledVector(t.c, bary!.z)
+        this.load = {
+          point,
+          inward: t.getNormal(new Vector3()).negate(),
+          radius: r,
+          ratio: b.energy / this.threshold
+        }
+      }
     }
   }
   private solve(alpha: number, hold: boolean, turned: boolean) {
@@ -610,9 +643,12 @@ export class Gel {
       this.finishBall(b, x0, y0, z0)
       // Trigger only after a real surface hit and a short compression
       // interval. Changing hardness afterwards cannot undo a fracture.
-      if (this.failure && b.hit && b.sinceHit >= 2 * dt) {
+      if (this.load && b.hit && b.sinceHit >= 2 * dt) {
         this.release()
-        this.partition.split(p, v, N)
+        const tension = tensileField(this.rest, p, this.links)
+        this.cells = new Fragments(EDGE, { ...this.load, tension })
+        this.cells.split(p, v, N)
+        this.load = undefined
         this.broken = true
       }
     }

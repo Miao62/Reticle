@@ -157,6 +157,16 @@ describe('Four steel projectile settings', () => {
     expect(Number.isFinite(t.meanSpeed())).toBe(true)
   })
 })
+function energeticCut() {
+  const g = new Gel()
+  g.reset()
+  steps(g, 130)
+  g.prepare(3)
+  g.launchSpeed = 3.4
+  g.ball.fire()
+  steps(g, 16)
+  return g.fragments!.load
+}
 describe('Gel deformation and fracture', () => {
   it('increases elastic strain without cutting the gel at the first three default levels', () => {
     let peak = 0
@@ -196,7 +206,9 @@ describe('Gel deformation and fracture', () => {
     steps(g, 3)
     expect(g.broken).toBe(true)
     const f = g.fragments!
-    expect(f.pieces.length).toBe(27)
+    expect(f.pieces.length).toBeGreaterThan(12)
+    expect(f.pieces.length).toBeLessThan(new Fragments(EDGE, energeticCut()).pieces.length)
+
     const move = f.p.slice()
     steps(g, 27)
     let moving = 0
@@ -210,7 +222,7 @@ describe('Gel deformation and fracture', () => {
     expect(g.broken).toBe(true)
   })
   it('partitions the reference volume into closed cells with positive oriented volumes', () => {
-    const f = new Fragments(EDGE)
+    const f = new Fragments(EDGE, energeticCut())
     let volume = 0
     for (const part of f.pieces) {
       const { faces, vertices, center } = part.cell
@@ -235,7 +247,7 @@ describe('Gel deformation and fracture', () => {
     expect(f.pieces.reduce((sum, p) => sum + p.mass, 0)).toBeCloseTo(1, 12)
   })
   it('maps the initial cut to the deformed parent and keeps each crack face closed while rendering', () => {
-    const f = new Fragments(EDGE),
+    const f = new Fragments(EDGE, energeticCut()),
       g = new Gel()
     g.reset(0.012)
     f.split(g.p, g.v, N)
@@ -506,23 +518,32 @@ describe('Kinematics and contact regressions', () => {
       expect(t.balls[i].x - t.balls[i - 1].x).toBeGreaterThan(2 * RADIUS - 1e-9)
     }
   })
-  it('matches an analytic drag trajectory and its collision time inside a step', () => {
+  it('matches constant sliding acceleration and the first swept contact time', () => {
     const t = new ImpactTable()
     t.arrange('head')
     t.setMaterial('steel')
     t.bounce = 100
-    t.drag = 0.83
+    t.drag = 0.12
     t.launch()
-    const [a, b] = t.balls,
-      origin = a.x,
-      target = b.x
-    const distance = target - origin - 0.072
-    const time = -Math.log(1 - (distance * t.drag) / t.speed) / t.drag
-    steps(t, Math.ceil(time * 240) + 4)
-    expect(t.last!.time).toBeCloseTo(time, 11)
-    expect(a.x).toBeCloseTo(origin + distance, 11)
-    expect(b.vx).toBeCloseTo(t.speed * Math.exp(-t.drag * t.time), 11)
-    expect(b.x).toBeCloseTo(target + (t.speed * (1 - Math.exp(-t.drag * t.time))) / t.drag - distance, 11)
+    const [a, b] = t.balls
+    const origin = a.x
+    const distance = b.x - origin - 2 * RADIUS
+    const f = t.drag * 9.81
+    const time = (2 * distance) / (t.speed + Math.sqrt(t.speed ** 2 - 2 * f * distance))
+    expect(time).toBeLessThan((2 * t.speed) / (7 * f))
+    steps(t, Math.floor(time * 240))
+    expect(t.collisions).toBe(0)
+    expect(a.x).toBeCloseTo(origin + t.speed * t.time - 0.5 * f * t.time ** 2, 11)
+    expect(a.vx).toBeCloseTo(t.speed - f * t.time, 11)
+    expect(a.wz).toBeCloseTo((-2.5 * f * t.time) / RADIUS, 10)
+    t.step()
+    // Bound the linear chord error of a uniformly accelerated sweep.
+    expect(Math.abs(t.last!.time - time)).toBeLessThan(
+      (f * RIGID_DT ** 2) / (8 * (t.speed - f * (time + RIGID_DT)))
+    )
+    expect(b.vx).toBeGreaterThan(1)
+    expect(t.last!.tangent).toBeGreaterThan(0)
+    expect(t.last!.after).toBeLessThan(t.last!.before)
   })
   it('resolves two simultaneous diagonal contacts analytically, independently of ball order', () => {
     for (const reverse of [true, false]) {

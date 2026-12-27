@@ -1,5 +1,7 @@
 # Reticle 测试记录
 
+[**v1.6.0 动态碎裂、球体自转与摩擦、八号球房和桌面复验**](ROOM_VERIFICATION.md)
+
 [**v1.5.0 光学实验台、撞击计时、多球接触与本机性能**](STUDIO_VERIFICATION.md)
 
 [**v1.4.0 钢球入水、果冻碎裂、平面碰撞与桌面实测**](IMPACT_VERIFICATION.md)

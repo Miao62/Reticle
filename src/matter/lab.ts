@@ -86,9 +86,10 @@ export class Laboratory {
   get playback() {
     return this.rate
   }
-  prepare(level: number) {
+  prepare(level: number, repeat = false) {
     if (this.mode === 'gel' && this.gel.broken) this.trace.reset()
-    this.bed?.prepare(level)
+    if (this.mode === 'gel') this.gel.prepare(level, repeat)
+    else this.bed?.prepare(level)
   }
   launch() {
     if (this.mode === 'collision') {
@@ -99,7 +100,7 @@ export class Laboratory {
     }
     const b = this.ball
     if (!b) return
-    if (!b.aiming) this.prepare(b.level)
+    if (!b.aiming) this.prepare(b.level, true)
     b.fire()
   }
   recall() {
@@ -160,7 +161,7 @@ export class Laboratory {
       this.prepareAir()
     } else if (this.mode === 'collision') this.collision.reset()
     else {
-      Object.assign(this.gel, { firmness: 46, damping: 5.5, gravity: 9.81, cage: false })
+      Object.assign(this.gel, { firmness: 46, damping: 5.5, gravity: 9.81, cage: false, launchSpeed: 0.64 })
       this.gel.reset(0.022)
     }
   }

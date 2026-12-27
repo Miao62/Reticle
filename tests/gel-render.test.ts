@@ -58,11 +58,12 @@ describe('Gel render parity', () => {
     for (let i = 0; i < 150; i++) g.step()
     g.prepare(3)
     g.ball.fire()
-    const skin = new FragmentSkin(g.partition)
+    for (let i = 0; i < 16; i++) g.step()
+    const skin = new FragmentSkin(g.fragments!)
     const geo = skin.geometry
     const indices = geo.index
     try {
-      for (let i = 0; i < 259; i++) {
+      for (let i = 16; i < 259; i++) {
         g.step()
         if (![16, 28, 65, 148, 258].includes(i)) continue
         skin.update(g.fragments!.p)

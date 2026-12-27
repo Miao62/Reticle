@@ -14,6 +14,7 @@ import { RADIUS } from './collisions'
 import type { Pattern } from './collisions'
 import { metalName } from './impact'
 import type { Metal } from './impact'
+import { BilliardsRoom } from '../billiards/room'
 import './matter.css'
 
 type Drag = {
@@ -32,6 +33,8 @@ export class MatterWorkspace {
   readonly root = document.createElement('section')
   readonly sim = new Laboratory()
   readonly stage: MatterStage
+  room?: BilliardsRoom
+  private beforeRoom = 0
   private screen: HTMLElement
   private meter: Meter
   private hud = document.getElementById('hud')!
@@ -108,7 +111,6 @@ export class MatterWorkspace {
     this.screen.focus({ preventScroll: true })
     this.sync()
     this.resize()
-    this.stage.warm()
   }
   close(to?: 'bench') {
     this.finish()
@@ -125,10 +127,16 @@ export class MatterWorkspace {
     this.events.abort()
     this.observer.disconnect()
     clearTimeout(this.notice)
+    this.room?.dispose()
     this.stage.dispose()
     this.root.remove()
   }
   visibility() {
+    if (this.room?.active) {
+      if (document.hidden) this.room.pause()
+      else this.room.resize()
+      return
+    }
     if (document.hidden) {
       this.finish()
       this.stop()
@@ -140,6 +148,7 @@ export class MatterWorkspace {
   }
   resize = () => {
     if (!this.active) return
+    if (this.room?.active) return this.room.resize()
     this.measure = true
     this.hideProbe()
     this.invalidate()
@@ -149,7 +158,8 @@ export class MatterWorkspace {
     this.schedule()
   }
   private schedule() {
-    if (!this.raf && this.active && !document.hidden) this.raf = requestAnimationFrame(this.frame)
+    if (!this.raf && this.active && !this.room?.active && !document.hidden)
+      this.raf = requestAnimationFrame(this.frame)
   }
   private frame = (now: number) => {
     this.raf = 0
@@ -201,14 +211,27 @@ export class MatterWorkspace {
     else if (kind === 'aim') value = '拖动调整落点'
     else if (kind === 'orb') {
       const b = sim.collision.balls[u]
-      value = metalName[b.metal] + '球　' + b.mass.toFixed(2) + ' kg · ' + b.speed.toFixed(2) + ' m/s'
+      const phase =
+        b.slip > 0.0001 ? '滑动' : b.speed > 0.0001 ? '滚动' : b.angularSpeed > 0.001 ? '自旋' : '静止'
+      value =
+        metalName[b.metal] +
+        '球 · ' +
+        phase +
+        ' · ' +
+        b.mass.toFixed(2) +
+        ' kg · ' +
+        b.speed.toFixed(2) +
+        ' m/s · ' +
+        b.angularSpeed.toFixed(1) +
+        ' rad/s'
     } else {
       const [a, b] = sim.air.at(u, z)
       value = `流速 ${Math.hypot(a, b).toFixed(2)} m/s`
     }
     probe.textContent = value
     probe.hidden = false
-    probe.style.left = clamp(x + 14, 4, Math.max(4, this.bounds.width - (kind === 'orb' ? 224 : 144))) + 'px'
+    const w = kind === 'orb' ? probe.offsetWidth + 4 : 144
+    probe.style.left = clamp(x + 14, 4, Math.max(4, this.bounds.width - w)) + 'px'
     probe.style.top = (y < 44 ? y + 15 : y - 38) + 'px'
   }
   private notify(message: string) {
@@ -221,6 +244,10 @@ export class MatterWorkspace {
   private native = (e: Event) => {
     if (!this.active) return
     const s = (e as CustomEvent<string>).detail
+    if (this.room?.active && (s === 'saved' || s === 'failed')) {
+      this.room.notify(s === 'saved' ? '已保存 PNG 截图' : '未能保存截图')
+      return
+    }
     if (s === 'saved' || s === 'failed') this.notify(s === 'saved' ? '已保存 PNG 截图' : '未能保存截图')
     if (s === 'windowed' || s === 'fullscreen')
       this.el('[data-ml="full"]').setAttribute('aria-pressed', String(s === 'fullscreen'))
@@ -332,6 +359,25 @@ export class MatterWorkspace {
     const { sim } = this,
       { water, air, gel } = sim
     switch (id) {
+      case 'eight': {
+        if (sim.mode !== 'collision' || !sim.collision.sling) return
+        this.finish()
+        this.stop()
+        this.hideProbe()
+        this.stage.suspend()
+        this.el('.ml-toast').hidden = true
+        this.beforeRoom = this.el('.ml-side').scrollTop
+        this.room ??= new BilliardsRoom(this.viewer, () => {
+          this.root.hidden = false
+          this.last = 0
+          this.el('.ml-side').scrollTop = this.beforeRoom
+          this.el('[data-ml="eight"]').focus({ preventScroll: true })
+          this.resize()
+        })
+        this.root.hidden = true
+        this.room.open()
+        return
+      }
       case 'fire':
         if (sim.mode === 'air') return
         this.finish()
@@ -653,14 +699,15 @@ export class MatterWorkspace {
     delete this.screen.dataset.drag
   }
   private key = (e: KeyboardEvent) => {
-    if (!this.active || e.defaultPrevented || e.isComposing || e.repeat) return
+    if (!this.active || e.defaultPrevented || e.isComposing) return
     if (this.dialog.open) return
     if (desktop && (e.key === 'F11' || (e.ctrlKey && e.code === 'KeyS'))) {
       e.preventDefault()
       sendNative(e.key === 'F11' ? 'full' : 'save')
       return
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (this.room?.active) return this.room.key(e)
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if (e.key === 'Escape') {
       e.preventDefault()
       if (this.drag) this.finish()

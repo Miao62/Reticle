@@ -1,7 +1,7 @@
 import { fractureCells } from './cells.ts'
 import { limit, pressHeight, SteelBall } from './impact.ts'
 import { Triangle, Vector3 } from 'three'
-import type { Cell } from './cells'
+import type { Cell, ImpactLoad } from './cells'
 
 export interface Piece {
   start: number
@@ -14,7 +14,7 @@ export interface Piece {
 }
 type Grab = { piece: Piece; dx: number; dy: number; dz: number; x: number; y: number; z: number }
 
-// A precomputed Voronoi partition with independent deformable pieces.
+// Independent deformable pieces created in material space at failure.
 // Vertices are no longer shared once the fracture criterion is met.
 // The first particle of each piece is its volumetric centroid at rest.
 export class Fragments {
@@ -28,19 +28,22 @@ export class Fragments {
   private length: Float32Array
   private atCut: Float32Array
   private memory = 0
+  private relaxation = 0
   private hold?: Grab
   private pressTime = 0
   private startPlane = 0
   private platen = Infinity
   private edge: number
-  constructor(edge: number) {
+  readonly load: ImpactLoad
+  constructor(edge: number, load: ImpactLoad) {
+    this.load = load
     this.edge = edge
     const q: number[] = [],
       links: number[] = [],
       lengths: number[] = [],
       wire: number[] = []
     const add = (v: Vector3) => q.push(v.x, v.y, v.z)
-    for (const cell of fractureCells(edge)) {
+    for (const cell of fractureCells(edge, load)) {
       const start = q.length
       add(cell.center)
       cell.vertices.forEach(add)
@@ -116,6 +119,8 @@ export class Fragments {
     // Store the strain at separation. Restore the unstrained lengths over
     // a finite relaxation time so a compressed cell cannot snap back in one tick.
     this.memory = 1
+    // Large chunks keep their bulk compression much longer than small chips.
+    this.relaxation = 0.025 + 0.18 * Math.max(...this.pieces.map((piece) => piece.mass))
     for (let k = 0; k < this.length.length; k++) {
       const a = this.links[k * 2],
         b = this.links[k * 2 + 1]
@@ -283,6 +288,11 @@ export class Fragments {
     }
   }
   private ballStart = new Vector3()
+  private readonly patch = new Vector3()
+  private readonly lever = new Vector3()
+  private readonly com = new Vector3()
+  private readonly spin = new Vector3()
+  private readonly dp = new Vector3()
   private tri = new Triangle()
   private near = new Vector3()
   private centre = new Vector3()
@@ -312,12 +322,12 @@ export class Fragments {
         const d = centre.distanceToSquared(near)
         if (d < d2 && d > 1e-16) {
           d2 = d
+          this.patch.copy(near)
           normal.subVectors(centre, near)
         }
       }
     }
     if (d2 >= r * r) return
-    const w = ball.mass / (ball.mass + part.mass)
     const d = Math.sqrt(d2)
     normal.divideScalar(d)
     const behind =
@@ -325,14 +335,49 @@ export class Fragments {
     if (behind) normal.negate()
     const penetration = behind ? r + d : r - d
     const s = Math.min(r * 0.5, penetration * 0.86)
-    const closing = this.travel(part, normal) - centre.sub(this.ballStart).dot(normal)
+    // Rigid component of a localized impulse on an otherwise soft piece.
+    // Use the **mass** centroid of its nodes and the moment about the
+    // contact torque axis. A hit on the rim can now tip a chunk over.
+    const { com, lever, spin, dp, prev } = this
+    const inv = 3 / (part.end - start)
+    com.set(0, 0, 0)
+    for (let i = start; i < part.end; i += 3) com.add(dp.fromArray(p, i))
+    com.multiplyScalar(inv)
+    spin.subVectors(this.patch, com).cross(normal)
+    const axis2 = spin.lengthSq()
+    let moment = 0
+    for (let i = start; i < part.end; i += 3) moment += lever.fromArray(p, i).sub(com).cross(spin).lengthSq()
+    const inertia = axis2 > 1e-16 ? Math.max((moment * inv) / axis2, axis2 / 3, 1e-10) : Infinity
+    spin.multiplyScalar(1 / inertia)
+    const k = 1 + axis2 / inertia
+    const delta = s / (k / part.mass + 1 / ball.mass)
+    let closing = 0
+    for (let i = start; i < part.end; i += 3) {
+      lever.fromArray(p, i).sub(com)
+      lever.crossVectors(spin, lever).add(normal)
+      closing +=
+        (p[i] - prev[i]) * lever.x + (p[i + 1] - prev[i + 1]) * lever.y + (p[i + 2] - prev[i + 2]) * lever.z
+    }
+    closing = closing * inv - centre.sub(this.ballStart).dot(normal)
     const split = 1 - limit(closing / s, 0, 1)
-    normal.multiplyScalar(s)
-    this.translate(part, -normal.x * w, -normal.y * w, -normal.z * w, split)
-    this.ballStart.addScaledVector(normal, (1 - w) * split)
-    ball.x += normal.x * (1 - w)
-    ball.y += normal.y * (1 - w)
-    ball.z += normal.z * (1 - w)
+    for (let i = start; i < part.end; i += 3) {
+      lever.fromArray(p, i).sub(com)
+      lever
+        .crossVectors(spin, lever)
+        .add(normal)
+        .multiplyScalar(-delta / part.mass)
+      p[i] += lever.x
+      p[i + 1] += lever.y
+      p[i + 2] += lever.z
+      prev[i] += lever.x * split
+      prev[i + 1] += lever.y * split
+      prev[i + 2] += lever.z * split
+    }
+    normal.multiplyScalar(delta / ball.mass)
+    this.ballStart.addScaledVector(normal, split)
+    ball.x += normal.x
+    ball.y += normal.y
+    ball.z += normal.z
   }
   private boundaries(ball: SteelBall) {
     const { p } = this
@@ -346,6 +391,9 @@ export class Fragments {
           p[i + 2] *= k
         }
         p[i + 1] = Math.max(p[i + 1], 0)
+        // A geometric overlap correction must not move the reference
+        // below the tray, or the next projection creates a launch impulse.
+        this.prev[i + 1] = Math.max(this.prev[i + 1], 0)
         if (this.pressTime > 0 && p[i + 1] > this.platen)
           p[i + 1] -= Math.min(0.001, (p[i + 1] - this.platen) * 0.075)
       }
@@ -389,7 +437,7 @@ export class Fragments {
         limit(h.z + h.dz - p[j + 2], -0.017, 0.017) * 0.22
       )
     }
-    this.memory *= Math.exp(-dt / 0.026)
+    this.memory *= Math.exp(-dt / this.relaxation)
     const k = 0.052 + 0.0016 * firmness
     for (let pass = 0; pass < 3; pass++) {
       this.elastic(k)

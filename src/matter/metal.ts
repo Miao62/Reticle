@@ -41,8 +41,9 @@ vec3 chromeLight(vec3 v,vec3 n,float id,vec3 bounce){
 }
 `
 const vertexShader = `
-varying vec3 P,N;
+varying vec3 P,N,localAxis;
 void main() {
+  localAxis=normal;
   P=(modelMatrix*vec4(position,1.)).xyz;
   N=mat3(modelMatrix)*normal;
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
@@ -62,7 +63,7 @@ export const globe = (scene: T.Scene, extras = false) => {
     },
     defines: extras ? { TABLE: 1 } : {},
     fragmentShader: `
-    varying vec3 P,N;
+    varying vec3 P,N,localAxis;
     uniform float metal,altitude;
     uniform vec3 bounce;
     uniform float gelHeight;
@@ -110,6 +111,18 @@ export const globe = (scene: T.Scene, extras = false) => {
         vec3 tint=alloyTone(i==0?0.:targetMetal);
         c=tint*(.085+.31*smoothstep(-.1,.8,nn.y)+.44*studio(reflect(r,nn)));
       }
+      // A narrow inlaid groove and off-axis fiducials belong to the
+      // moving body. Reflections above stay fixed to the studio.
+      vec3 ax=normalize(localAxis);
+      vec3 axis=normalize(vec3(.37,.79,-.485));
+      float h=dot(ax,axis);
+      float line=hair(h,.026)*.98+hair(h-.056,.008)*.72;
+      float d=min(length(ax-normalize(vec3(.33,.92,.22))),length(ax+normalize(vec3(.33,.92,.22))));
+      float dotMark=1.-smoothstep(.074,.103,d);
+      float s=hair(d-.129,.033)+hair(h+.85,.019);
+      vec3 mark=metal<.5?vec3(.16,.72,.87):vec3(1.,.57,.13);
+      c=mix(c,c*.052+vec3(.008),clamp(line+s+dotMark,0.,1.));
+      c+=mark*(.18*hair(h,.007)+.21*hair(d-.159,.013)+.93*dotMark);
       #endif
       c*=1.-.85*(1.-smoothstep(-1.,-.54,n.y))*exp(-1.83*max(0.,altitude-1.));
       gl_FragColor=vec4(c,1.);

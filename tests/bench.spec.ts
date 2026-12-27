@@ -481,6 +481,10 @@ test('bench / observation, selection and immersion leave the optical state intac
   await p.keyboard.press('Escape')
   await expect(p.locator('.ob-plot')).toBeHidden()
   await expect(p.locator('#opticalBench')).toBeVisible()
+  // Collapsing the diagram updates the DOM immediately. The stage refits
+  // the camera on the next draw, so both ends must use the restored view.
+  await next(p)
+  expect(await stagePoint(p, 500)).toEqual(a)
   const b = await stagePoint(p, 570)
   await p.mouse.move(a.x, a.y)
   await p.mouse.down()
